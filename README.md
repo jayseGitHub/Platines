@@ -1,0 +1,111 @@
+# Platines
+
+Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
+automatique, plusieurs sorties audio. PC d'abord (Java 21 + Swing), Android ensuite sur le même
+`core`.
+
+## Lancer
+
+Il faut Java 21+ et `ffmpeg` dans le PATH.
+
+```powershell
+.\gradlew installDist
+```
+
+```powershell
+.\desktop\build\install\Platines\bin\Platines.bat
+```
+
+Au premier lancement, la bibliothèque se remplit seule : import de Mixxx s'il est installé, puis
+scan de `%USERPROFILE%\Music`. La base est `%LOCALAPPDATA%\Platines\platines.db`. Les fichiers de
+musique et la base de Mixxx ne sont jamais modifiés.
+
+## Platines.exe (autonome)
+
+Java et ffmpeg inclus, rien à installer sur le PC de destination :
+
+```powershell
+.\gradlew :desktop:pcZip
+```
+
+Résultat : `desktop\build\pc\Platines-windows.zip` (environ 115 Mo) à dézipper n'importe où, et la
+version déjà dézippée dans `desktop\build\pc-image\Platines\Platines.exe`. ffmpeg est copié depuis
+le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.txt`.
+
+## Utiliser
+
+- Les boutons sont des pictos ; au survol, une infobulle donne le nom du bouton et ce qu'il fait.
+  Toutes sont dans la [galerie](docs/galerie.html).
+- Sélectionner des morceaux dans la liste, puis le picto **flèche vers la barre** de gauche ou de
+  droite (ajouter à la file) ou le **Y** (scinder en deux).
+- Le bouton **ordre** (mélange ou A↓Z, avec sa petite flèche ▾) change l'ordre de la liste : le clic
+  mélange (les morceaux d'un même artiste sont étalés), la flèche permet de revenir à l'ordre
+  alphabétique. Les files ne bougent pas : pour écouter dans cet ordre, les vider, Ctrl+A, puis
+  **Scinder en deux**.
+- Les deux **pouces** d'une platine notent le morceau qu'elle porte : 0 au départ, +1 ou -1 ;
+  recliquer le même pouce remet à 0. Ils comptent au prochain mélange.
+- **Lecture** (▶) sur une platine vide charge le premier morceau de sa file.
+- **Auto DJ** enchaîne seul en alternant les deux côtés ; la durée du fondu est à côté.
+- **Suivant** enchaîne sur la même platine si elle joue. **Pause** et **Éjecter** arrêtent pour de
+  bon : Auto DJ attend qu'on relance.
+- **Fondu** passe tout de suite sur l'autre platine, comme le potard à la main : la platine quittée
+  garde son morceau et continue en silence (ou se met en pause), pour pouvoir y revenir. Seul le
+  fondu de fin de morceau d'Auto DJ la vide. Le crossfader et **Mix casque** sont des potards
+  horizontaux (glisser, molette, double-clic pour centrer). Toucher au crossfader reprend la main.
+- **Casque** envoie une platine au casque ; **Préécoute** y joue le morceau sélectionné. Les deux
+  sont grisés tant qu'aucune sortie n'a le rôle « Casque » ou « Câble en Y ».
+- **Mix casque** règle ce qu'entend le casque : de la préécoute seule à la même chose que les
+  enceintes.
+- La liste à droite de **Casque** choisit la sortie de la platine : la principale, ou un
+  périphérique à elle. Le crossfader s'applique toujours à cette platine. Changer de sortie relance
+  le moteur audio (courte coupure sur les deux platines).
+- Le menu **≡** en haut à gauche : ajouter un dossier ou des morceaux, chercher les nouveaux
+  morceaux, importer depuis Mixxx (base trouvée seule, ou choisie à la main), analyse, sorties audio,
+  langue (français ou anglais ; au départ, celle de Windows).
+- On peut aussi glisser des dossiers ou des morceaux depuis l'explorateur sur la fenêtre. Un dossier
+  ajouté est rescanné à chaque lancement. Les chemins sont enregistrés relatifs à `Music` pour ce qui
+  s'y trouve, complets pour le reste ; les fichiers ne sont pas copiés.
+- **Sorties audio…** : un rôle par périphérique (principale, casque, ou câble en Y avec le mix à
+  gauche et le casque à droite) et un retard en ms pour compenser le Bluetooth.
+- À chaque lancement, les nouveaux fichiers sont repérés et analysés en arrière-plan (BPM,
+  tonalité, volume, silences). **Analyser**, dans le menu, arrête ou reprend cette analyse.
+
+À la fermeture comme après un plantage, Platines rouvre dans le même état : morceaux sur les
+platines à la même position, crossfader, volumes, Auto DJ, fenêtre. Rien ne joue avant d'appuyer sur
+**Lecture**, qui relance les platines qui jouaient.
+
+La galerie de tous les boutons, avec ce que fait chacun, est dans [docs/galerie.html](docs/galerie.html).
+Pour la refaire après un changement d'interface :
+`.\gradlew :desktop:test --tests '*GalleryTest' -Pshots=<dossier>` (elle y écrit `galerie.html` ; y mettre
+avant une capture `vue.png` faite avec `--shot` pour l'image d'ouverture).
+
+## Compteurs d'écoute
+
+- **Lancé** : le morceau est sorti sur la sortie principale (la préécoute au casque ne compte pas).
+  Les lectures que Mixxx avait comptées avant l'import y sont ajoutées (Mixxx ne dit pas si elles
+  étaient entières) ; réimporter ne les compte pas deux fois.
+- **En entier** : la lecture a atteint 90 % du morceau *et* au moins 75 % ont été entendus. Sauter à
+  la fin ne compte pas.
+- La colonne **Lancé seul** = lancés − en entier.
+- Chaque lancement est aussi une ligne datée de la table `plays` (historique Mixxx compris).
+
+## Code
+
+- `core/` : mixer, fondus, files, comptage, analyse, routage des sorties, réglages. Java pur, sans
+  Swing, JavaSound ni JDBC, pour être repris tel quel par Android. Aucun texte d'interface : les
+  travaux de fond remontent des `Progress`. Schéma SQL dans `core/src/main/resources/schema.sql`.
+- `desktop/` : ffmpeg, JavaSound, sqlite-jdbc, parcours des dossiers, import Mixxx, interface Swing.
+- Textes de l'interface : `desktop/src/main/resources/i18n/messages_fr.properties` et `_en`. Un test
+  vérifie que les deux ont les mêmes clés.
+
+## Vérifier
+
+```powershell
+.\gradlew test
+```
+
+Les tests n'ouvrent aucune sortie audio. Deux outils en plus :
+
+- `Platines.bat --db <copie.db> --bench 30` compare l'analyse maison à celle de Mixxx.
+- `Platines.bat --db <copie.db> --shot <image.png>` dessine la fenêtre hors écran. À lancer sur une
+  copie de la base : la commande remplit les files. `--lang en` ou `--lang fr` force la langue.

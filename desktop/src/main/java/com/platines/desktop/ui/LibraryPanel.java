@@ -1,0 +1,358 @@
+package com.platines.desktop.ui;
+
+import com.platines.core.Keys;
+import com.platines.core.Mixer;
+import com.platines.core.Session;
+import com.platines.core.Shuffle;
+import com.platines.core.Side;
+import com.platines.core.Store;
+import com.platines.core.Track;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
+import javax.swing.JButton;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableRowSorter;
+
+/** La liste des morceaux, avec recherche, tri et envoi vers les files. */
+final class LibraryPanel extends JPanel {
+  private static final String[] COLUMNS = {
+    "artist", "title", "album", "key", "bpm", "duration", "fulls", "partials", "thumbs"
+  };
+  private static final int[] WIDTHS = {160, 230, 160, 62, 48, 50, 62, 70, 42};
+
+  private final Model model = new Model();
+  private final JTable table =
+      new JTable(model) {
+        @Override
+        public String getToolTipText(MouseEvent e) {
+          int row = rowAtPoint(e.getPoint());
+          return row < 0 ? null : model.rows.get(convertRowIndexToModel(row)).path();
+        }
+      };
+  private final TableRowSorter<Model> sorter = new TableRowSorter<>(model);
+  private final JTextField search = new JTextField(11);
+  private final JButton orderMain;
+  final JPopupMenu orderMenu = new JPopupMenu();
+  private final Store store;
+  // Place de chaque morceau dans le mélange en cours ; vide = ordre alphabétique, celui de la base.
+  // L'ordre est figé au clic : donner un pouce ne doit pas faire bouger la liste.
+  private final Map<Long, Integer> rank = new HashMap<>();
+  private final JToggleButton listen = IconButtons.toggle(Pictos.Kind.PREVIEW, "preview");
+  private final Mixer mixer;
+  final JPopupMenu menu = new JPopupMenu();
+
+  LibraryPanel(Mixer mixer, Session session, Store store) {
+    super(new BorderLayout(0, 4));
+    this.mixer = mixer;
+    this.store = store;
+    readOrder();
+    setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+    table.setRowSorter(sorter);
+    table.setRowHeight(22);
+    table.setFillsViewportHeight(true);
+    for (int i = 0; i < WIDTHS.length; i++)
+      table.getColumnModel().getColumn(i).setPreferredWidth(WIDTHS[i]);
+    table
+        .getColumnModel()
+        .getColumn(5)
+        .setCellRenderer(
+            new DefaultTableCellRenderer() {
+              @Override
+              protected void setValue(Object v) {
+                setHorizontalAlignment(RIGHT);
+                setText(DeckPanel.clock((Double) v));
+              }
+            });
+    table
+        .getColumnModel()
+        .getColumn(8)
+        .setCellRenderer(
+            new DefaultTableCellRenderer() {
+              private final ThumbIcon up = new ThumbIcon(true, 15), down = new ThumbIcon(false, 15);
+
+              @Override
+              protected void setValue(Object v) {
+                int thumb = (Integer) v;
+                setHorizontalAlignment(CENTER);
+                setIcon(thumb > 0 ? up : thumb < 0 ? down : null);
+                setText("");
+              }
+            });
+
+    search.putClientProperty("JTextField.placeholderText", Texts.t("library.search"));
+    search
+        .getDocument()
+        .addDocumentListener(
+            new DocumentListener() {
+              public void insertUpdate(DocumentEvent e) {
+                filter();
+              }
+
+              public void removeUpdate(DocumentEvent e) {
+                filter();
+              }
+
+              public void changedUpdate(DocumentEvent e) {
+                filter();
+              }
+            });
+
+    JPanel top = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+    search.setToolTipText(Texts.tip("search"));
+    top.add(search);
+    top.add(icon(Pictos.Kind.TO_LEFT, "toLeft", () -> session.enqueue(Side.LEFT, selection())));
+    top.add(icon(Pictos.Kind.SPLIT, "split", () -> session.split(selection())));
+    top.add(icon(Pictos.Kind.TO_RIGHT, "toRight", () -> session.enqueue(Side.RIGHT, selection())));
+    listen.addActionListener(e -> preview());
+    top.add(listen);
+
+    // Un seul bouton pour l'ordre : le clic mélange, la flèche choisit mélangé ou alphabétique.
+    orderMain =
+        icon(rank.isEmpty() ? Pictos.Kind.SORT : Pictos.Kind.SHUFFLE, "order", () -> reorder(true));
+    JButton orderChoice = IconButtons.plain(Pictos.Kind.CARET, "orderMenu");
+    orderChoice.setMargin(new java.awt.Insets(2, 3, 2, 3));
+    JRadioButtonMenuItem shuffled = orderItem("shuffle", Pictos.Kind.SHUFFLE, true);
+    JRadioButtonMenuItem alphabetical = orderItem("alpha", Pictos.Kind.SORT, false);
+    ButtonGroup oneOrder = new ButtonGroup();
+    for (JRadioButtonMenuItem i : List.of(shuffled, alphabetical)) {
+      oneOrder.add(i);
+      orderMenu.add(i);
+    }
+    orderChoice.addActionListener(
+        e -> {
+          shuffled.setSelected(!rank.isEmpty());
+          alphabetical.setSelected(rank.isEmpty());
+          orderMenu.show(orderMain, 0, orderMain.getHeight());
+        });
+    JPanel order = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    order.add(orderMain);
+    order.add(orderChoice);
+    top.add(order);
+    add(top, BorderLayout.NORTH);
+    add(new JScrollPane(table), BorderLayout.CENTER);
+
+    menu.add(item(Texts.t("library.loadLeft"), () -> load(session, Side.LEFT)));
+    menu.add(item(Texts.t("library.loadRight"), () -> load(session, Side.RIGHT)));
+    menu.addSeparator();
+    menu.add(item(Texts.t("library.queueLeft"), () -> session.enqueue(Side.LEFT, selection())));
+    menu.add(item(Texts.t("library.queueRight"), () -> session.enqueue(Side.RIGHT, selection())));
+    menu.add(item(Texts.t("library.splitSelection"), () -> session.split(selection())));
+    table.addMouseListener(
+        new MouseAdapter() {
+          @Override
+          public void mousePressed(MouseEvent e) {
+            popup(e);
+          }
+
+          @Override
+          public void mouseReleased(MouseEvent e) {
+            popup(e);
+          }
+
+          private void popup(MouseEvent e) {
+            if (!e.isPopupTrigger()) return;
+            int row = table.rowAtPoint(e.getPoint());
+            if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
+            if (table.getSelectedRowCount() > 0) menu.show(table, e.getX(), e.getY());
+          }
+        });
+  }
+
+  private JButton icon(Pictos.Kind kind, String id, Runnable action) {
+    JButton b = IconButtons.plain(kind, id);
+    b.addActionListener(e -> action.run());
+    return b;
+  }
+
+  private JRadioButtonMenuItem orderItem(String id, Pictos.Kind kind, boolean shuffle) {
+    JRadioButtonMenuItem i = new JRadioButtonMenuItem(Texts.t("order." + id), new Pictos(kind, 16));
+    i.setName(id);
+    i.addActionListener(e -> reorder(shuffle));
+    return i;
+  }
+
+  private JMenuItem item(String text, Runnable action) {
+    JMenuItem i = new JMenuItem(text);
+    i.addActionListener(e -> action.run());
+    return i;
+  }
+
+  private void load(Session session, Side side) {
+    List<Track> s = selection();
+    if (!s.isEmpty()) session.load(side, s.get(0));
+  }
+
+  private void preview() {
+    List<Track> s = selection();
+    if (listen.isSelected() && !s.isEmpty()) {
+      mixer.load(mixer.preview(), s.get(0));
+      mixer.setPlaying(mixer.preview(), true);
+    } else {
+      mixer.eject(mixer.preview());
+      listen.setSelected(false);
+    }
+  }
+
+  private List<Track> selection() {
+    List<Track> out = new ArrayList<>();
+    for (int row : table.getSelectedRows())
+      out.add(model.rows.get(table.convertRowIndexToModel(row)));
+    return out;
+  }
+
+  private static long newSeed() {
+    long s = java.util.concurrent.ThreadLocalRandom.current().nextLong();
+    return s == 0 ? 1 : s;
+  }
+
+  private void readOrder() {
+    long seed = Long.parseLong(store.setting("shuffle", "0"));
+    if (seed != 0) {
+      // Mélange fait en 0.4.1, qui ne gardait que la graine.
+      saveOrder(Shuffle.order(store.tracks(), seed));
+      store.setSetting("shuffle", "0");
+    }
+    rank.clear();
+    for (String id : store.setting("shuffle.order", "").split(","))
+      if (!id.isEmpty()) rank.put(Long.parseLong(id), rank.size());
+  }
+
+  private void saveOrder(List<Track> order) {
+    store.setSetting(
+        "shuffle.order", String.join(",", order.stream().map(t -> Long.toString(t.id())).toList()));
+  }
+
+  private void reorder(boolean shuffled) {
+    saveOrder(shuffled ? Shuffle.order(store.tracks(), newSeed()) : List.of());
+    readOrder();
+    // Un tri par colonne resterait par-dessus le mélange.
+    sorter.setSortKeys(null);
+    setTracks(store.tracks());
+    table.clearSelection();
+    table.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1));
+    orderMain.setIcon(
+        new Pictos(shuffled ? Pictos.Kind.SHUFFLE : Pictos.Kind.SORT, IconButtons.SIZE));
+    revalidate();
+  }
+
+  private List<Track> inChosenOrder(List<Track> fromStore) {
+    if (rank.isEmpty()) return fromStore;
+    // Les morceaux arrivés depuis le mélange vont à la fin.
+    List<Track> out = new ArrayList<>(fromStore);
+    out.sort(Comparator.comparingInt(t -> rank.getOrDefault(t.id(), Integer.MAX_VALUE)));
+    return out;
+  }
+
+  /** Reçoit les morceaux dans l'ordre de la base et les affiche dans l'ordre choisi. */
+  void setTracks(List<Track> fromStore) {
+    List<Track> tracks = inChosenOrder(fromStore);
+    boolean sameRows =
+        tracks.size() == model.rows.size()
+            && java.util.stream.IntStream.range(0, tracks.size())
+                .allMatch(i -> tracks.get(i).id() == model.rows.get(i).id());
+    model.rows = tracks;
+    // Simple mise à jour des compteurs : on garde la sélection et la position de défilement.
+    if (sameRows && !tracks.isEmpty()) model.fireTableRowsUpdated(0, tracks.size() - 1);
+    else model.fireTableDataChanged();
+  }
+
+  void setHeadphonesAvailable(boolean available) {
+    listen.setEnabled(available);
+    listen.setToolTipText(
+        available ? Texts.tip("preview") : Texts.tipInfo("preview", Texts.t("headphones.none")));
+    if (!available && listen.isSelected()) {
+      listen.setSelected(false);
+      mixer.eject(mixer.preview());
+    }
+  }
+
+  void refresh() {
+    if (listen.isSelected() && mixer.preview().ended()) {
+      mixer.eject(mixer.preview());
+      listen.setSelected(false);
+    }
+  }
+
+  private static String fold(String s) {
+    return Normalizer.normalize(s, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "")
+        .toLowerCase(Locale.ROOT);
+  }
+
+  private void filter() {
+    String[] words = fold(search.getText().trim()).split("\\s+");
+    sorter.setRowFilter(
+        new javax.swing.RowFilter<Model, Integer>() {
+          @Override
+          public boolean include(Entry<? extends Model, ? extends Integer> entry) {
+            Track t = model.rows.get(entry.getIdentifier());
+            String text = fold(t.artist() + " " + t.title() + " " + t.album() + " " + t.path());
+            for (String w : words) if (!text.contains(w)) return false;
+            return true;
+          }
+        });
+  }
+
+  private static final class Model extends AbstractTableModel {
+    List<Track> rows = List.of();
+
+    public int getRowCount() {
+      return rows.size();
+    }
+
+    public int getColumnCount() {
+      return COLUMNS.length;
+    }
+
+    @Override
+    public String getColumnName(int c) {
+      return Texts.t("library." + COLUMNS[c]);
+    }
+
+    @Override
+    public Class<?> getColumnClass(int c) {
+      return switch (c) {
+        case 4, 6, 7, 8 -> Integer.class;
+        case 5 -> Double.class;
+        default -> String.class;
+      };
+    }
+
+    public Object getValueAt(int r, int c) {
+      Track t = rows.get(r);
+      return switch (c) {
+        case 0 -> t.artist();
+        case 1 -> t.title();
+        case 2 -> t.album();
+        case 3 -> Keys.name(t.keyId());
+        case 4 -> t.bpm() > 0 ? (Integer) (int) Math.round(t.bpm()) : null;
+        case 5 -> t.duration();
+        case 6 -> t.fulls() > 0 ? (Integer) t.fulls() : null;
+        case 7 -> t.partials() > 0 ? (Integer) t.partials() : null;
+        default -> (Integer) t.thumbs();
+      };
+    }
+  }
+}

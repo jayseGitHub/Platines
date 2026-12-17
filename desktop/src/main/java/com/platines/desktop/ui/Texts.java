@@ -1,0 +1,97 @@
+package com.platines.desktop.ui;
+
+import com.platines.core.Progress;
+import com.platines.desktop.UserException;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import javax.swing.JComponent;
+import javax.swing.UIManager;
+
+/** Tous les textes de l'interface, en français ou en anglais ({@code i18n/messages_*}). */
+public final class Texts {
+  public static final List<String> LANGUAGES = List.of("fr", "en");
+
+  private static String language;
+  private static ResourceBundle bundle;
+
+  static {
+    use(systemLanguage());
+  }
+
+  private Texts() {}
+
+  /** Français sur un système en français, anglais partout ailleurs. */
+  public static String systemLanguage() {
+    return Locale.getDefault().getLanguage().equals("fr") ? "fr" : "en";
+  }
+
+  public static String language() {
+    return language;
+  }
+
+  public static void use(String wanted) {
+    language = LANGUAGES.contains(wanted) ? wanted : "en";
+    Locale locale = Locale.forLanguageTag(language);
+    bundle = bundle(locale);
+    // Les boutons des fenêtres de Swing (Annuler, Ouvrir…) : OpenJDK ne les a pas en français.
+    JComponent.setDefaultLocale(locale);
+    for (String key : bundle.keySet())
+      if (key.startsWith("swing.")) UIManager.put(key.substring(6), bundle.getString(key));
+  }
+
+  static ResourceBundle bundle(Locale locale) {
+    // Sans repli : sinon une clé absente en anglais s'afficherait dans la langue du système.
+    return ResourceBundle.getBundle(
+        "i18n.messages",
+        locale,
+        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
+  }
+
+  static String t(String key, Object... args) {
+    String text = bundle.getString(key);
+    return args.length == 0 ? text : String.format(text, args);
+  }
+
+  /** Infobulle d'un bouton : le titre en gras, puis l'explication. */
+  static String tip(String id, Object... infoArgs) {
+    return html(title(id), t("tip." + id + ".info", infoArgs));
+  }
+
+  /** Comme {@link #tip}, avec une autre explication (un bouton grisé dit pourquoi). */
+  static String tipInfo(String id, String info) {
+    return html(title(id), info);
+  }
+
+  static String title(String id) {
+    return t("tip." + id + ".title");
+  }
+
+  private static String html(String title, String info) {
+    // Une explication longue passe à la ligne ; une courte reste sur une ligne.
+    String body =
+        info.length() > 46 ? "<div style='width:220px'>" + esc(info) + "</div>" : esc(info);
+    return "<html><b>" + esc(title) + "</b><br>" + body + "</html>";
+  }
+
+  private static String esc(String s) {
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+  }
+
+  public static String describe(Progress progress) {
+    return switch (progress) {
+      case Progress.Scanning p -> t("progress.scanning", p.done(), p.total());
+      case Progress.Scanned p -> t("progress.scanned", p.files(), p.changed());
+      case Progress.Imported p -> t("progress.imported", p.tracks());
+      case Progress.Analysing p -> t("progress.analysing", p.current(), p.total(), p.title());
+      case Progress.AnalysisStopped p -> t("progress.analysisStopped", p.done(), p.total());
+      case Progress.AnalysisDone p -> t("progress.analysisDone", p.done());
+      case Progress.Failed p -> t("progress.failed", describe(p.error()));
+    };
+  }
+
+  private static String describe(Exception error) {
+    if (error instanceof UserException e) return t(e.key(), e.argument());
+    return error.getMessage() == null ? error.toString() : error.getMessage();
+  }
+}

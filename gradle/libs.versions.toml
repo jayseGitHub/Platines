@@ -1,0 +1,13 @@
+[versions]
+junit = "4.13.2"
+spotless = "7.0.4"
+sqlite = "3.50.3.0"
+flatlaf = "3.6"
+
+[libraries]
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite" }
+flatlaf = { group = "com.formdev", name = "flatlaf", version.ref = "flatlaf" }
+
+[plugins]
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

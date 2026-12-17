@@ -1,0 +1,123 @@
+plugins {
+    id 'application'
+    alias(libs.plugins.spotless)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+application {
+    mainClass = 'com.platines.desktop.Main'
+    applicationName = 'Platines'
+    applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED', '-Xmx512m']
+}
+
+dependencies {
+    implementation project(':core')
+    implementation libs.sqlite.jdbc
+    implementation libs.flatlaf
+    testImplementation libs.junit
+}
+
+test {
+    useJUnit()
+    if (project.hasProperty('shots')) { systemProperty 'platines.shots', project.property('shots') }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat('1.35.0')
+    }
+}
+
+// Version PC autonome (Windows) : Platines.exe + Java réduit + ffmpeg, via jpackage.
+// Ne dépend pas de installDist : on peut construire pendant que Platines.bat tourne.
+//   gradlew :desktop:pcZip  ->  desktop/build/pc/Platines-windows.zip
+// ffmpeg est pris dans le PATH, ou dans -PffmpegDir=<dossier contenant ffmpeg.exe>.
+def isWindows = System.getProperty('os.name').startsWith('Windows')
+def ffmpegDir = providers.gradleProperty('ffmpegDir').map { file(it) }.orElse(providers.provider {
+    System.getenv('PATH').split(File.pathSeparator).findAll { it }.collect { new File(it) }
+            .find { new File(it, 'ffmpeg.exe').isFile() }
+})
+
+// sqlite-jdbc embarque une bibliothèque native par OS et par processeur : on ne garde que la nôtre.
+tasks.register('pcSqlite', Zip) {
+    archiveFileName = 'sqlite-jdbc-windows.jar'
+    destinationDirectory = layout.buildDirectory.dir('pc-sqlite')
+    from({
+        zipTree(configurations.runtimeClasspath.files.find { it.name.startsWith('sqlite-jdbc') })
+    }) {
+        exclude { e ->
+            def p = e.relativePath.pathString
+            p.startsWith('org/sqlite/native/') &&
+                    !(e.directory ? 'org/sqlite/native/Windows/x86_64'.startsWith(p) || p.startsWith('org/sqlite/native/Windows/x86_64')
+                            : p.startsWith('org/sqlite/native/Windows/x86_64/'))
+        }
+    }
+}
+
+tasks.register('pcInput', Sync) {
+    onlyIf { isWindows }
+    into layout.buildDirectory.dir('pc-input')
+    from tasks.named('jar')
+    from tasks.named('pcSqlite')
+    from(configurations.runtimeClasspath) {
+        exclude 'sqlite-jdbc*.jar'
+    }
+    from(ffmpegDir) {
+        include 'ffmpeg.exe'
+    }
+    // Licence de ffmpeg (GPL pour les builds Gyan), à côté du dossier bin.
+    from(ffmpegDir.map { new File(it.parentFile, 'LICENSE') }) {
+        rename { 'ffmpeg-LICENSE.txt' }
+    }
+    doFirst {
+        if (!ffmpegDir.isPresent()) {
+            throw new GradleException('ffmpeg.exe introuvable : -PffmpegDir=<dossier>')
+        }
+    }
+}
+
+abstract class FsOps {
+    @Inject abstract FileSystemOperations getFs()
+}
+// -PpcDir=<nom> : construire ailleurs, par exemple pendant que Platines.exe tourne (il verrouille pc-image).
+def pcImageDir = layout.buildDirectory.dir(providers.gradleProperty('pcDir').getOrElse('pc-image'))
+tasks.register('pcImage', Exec) {
+    group = 'distribution'
+    description = 'Platines.exe autonome (jpackage, Java réduit et ffmpeg inclus), Windows seulement'
+    onlyIf { isWindows }
+    dependsOn 'pcInput'
+    def input = layout.buildDirectory.dir('pc-input')
+    inputs.dir(input)
+    outputs.dir(pcImageDir)
+    def dest = pcImageDir.get().asFile
+    def ops = objects.newInstance(FsOps)
+    doFirst { ops.fs.delete { delete dest } } // jpackage refuse un dossier existant
+    executable "${System.getProperty('java.home')}/bin/jpackage"
+    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.6.0',
+            '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
+            '--main-class', application.mainClass.get(),
+            '--java-options', '--enable-native-access=ALL-UNNAMED',
+            '--java-options', '-Xmx512m',
+            '--java-options', '-Dplatines.ffmpeg=$APPDIR\\ffmpeg.exe',
+            '--add-modules', 'java.base,java.desktop,java.sql,java.logging,jdk.unsupported',
+            '--dest', dest.path
+}
+
+tasks.register('pcZip', Zip) {
+    group = 'distribution'
+    description = 'desktop/build/pc/Platines-windows.zip'
+    onlyIf { isWindows }
+    dependsOn 'pcImage'
+    from pcImageDir
+    archiveFileName = 'Platines-windows.zip'
+    destinationDirectory = layout.buildDirectory.dir('pc')
+}

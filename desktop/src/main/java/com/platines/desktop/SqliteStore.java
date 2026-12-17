@@ -1,0 +1,287 @@
+package com.platines.desktop;
+
+import com.platines.core.Schema;
+import com.platines.core.Side;
+import com.platines.core.Store;
+import com.platines.core.Track;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SqliteStore implements Store, AutoCloseable {
+  private final Connection db;
+
+  public SqliteStore(Path file) {
+    try {
+      Files.createDirectories(file.toAbsolutePath().getParent());
+      db = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+      String schema;
+      try (InputStream in = Store.class.getResourceAsStream("/schema.sql")) {
+        schema = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      }
+      try (Statement s = db.createStatement()) {
+        s.execute("PRAGMA journal_mode=WAL");
+        s.execute("PRAGMA synchronous=NORMAL");
+        for (String sql : schema.split(";")) if (!sql.isBlank()) s.execute(sql);
+        int applied;
+        try (ResultSet r = s.executeQuery("PRAGMA user_version")) {
+          applied = r.next() ? r.getInt(1) : 0;
+        }
+        for (int i = applied; i < Schema.MIGRATIONS.size(); i++) {
+          int version = i + 1;
+          transaction(
+              () -> {
+                run(Schema.MIGRATIONS.get(version - 1));
+                run("PRAGMA user_version=" + version);
+              });
+        }
+      }
+    } catch (SQLException | IOException e) {
+      throw new IllegalStateException("Base illisible : " + file, e);
+    }
+  }
+
+  private PreparedStatement prep(String sql, Object... args) throws SQLException {
+    PreparedStatement p = db.prepareStatement(sql);
+    for (int i = 0; i < args.length; i++) p.setObject(i + 1, args[i]);
+    return p;
+  }
+
+  synchronized int run(String sql, Object... args) {
+    try (PreparedStatement p = prep(sql, args)) {
+      return p.executeUpdate();
+    } catch (SQLException e) {
+      throw new IllegalStateException(sql, e);
+    }
+  }
+
+  synchronized void transaction(Runnable work) {
+    try {
+      db.setAutoCommit(false);
+      try {
+        work.run();
+        db.commit();
+      } catch (RuntimeException e) {
+        db.rollback();
+        throw e;
+      } finally {
+        db.setAutoCommit(true);
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public synchronized List<Track> tracks() {
+    String sql =
+        "SELECT id,path,artist,title,album,duration,bpm,key_id,gain,sound_start,sound_end,analysis,"
+            + "starts+mixxx_plays,fulls,mixxx_plays,thumbs FROM tracks WHERE missing=0 "
+            + "ORDER BY artist COLLATE NOCASE, album COLLATE NOCASE, title COLLATE NOCASE";
+    List<Track> out = new ArrayList<>();
+    try (PreparedStatement p = prep(sql);
+        ResultSet r = p.executeQuery()) {
+      while (r.next())
+        out.add(
+            new Track(
+                r.getLong(1),
+                r.getString(2),
+                r.getString(3),
+                r.getString(4),
+                r.getString(5),
+                r.getDouble(6),
+                r.getDouble(7),
+                r.getInt(8),
+                r.getDouble(9),
+                r.getDouble(10),
+                r.getDouble(11),
+                r.getString(12),
+                r.getInt(13),
+                r.getInt(14),
+                r.getInt(15),
+                r.getInt(16)));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
+  }
+
+  /** État connu d'un fichier, pour le scan incrémental : {taille, date}, ou null. */
+  synchronized long[] fileState(String path) {
+    try (PreparedStatement p =
+            prep("SELECT size,mtime FROM tracks WHERE path_key=? AND missing=0", Track.key(path));
+        ResultSet r = p.executeQuery()) {
+      return r.next() ? new long[] {r.getLong(1), r.getLong(2)} : null;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Fichier nouveau ou modifié : tags relus, analyse à refaire, compteurs conservés. */
+  void putFile(
+      String path, long size, long mtime, String artist, String title, String album, double dur) {
+    run(
+        "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
+            + " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path_key) DO UPDATE SET path=excluded.path,"
+            + " size=excluded.size, mtime=excluded.mtime, missing=0, artist=excluded.artist,"
+            + " title=excluded.title, album=excluded.album, duration=excluded.duration,"
+            + " analysis='', bpm=0, key_id=0, gain=0, sound_start=0, sound_end=0, wave=NULL",
+        path,
+        Track.key(path),
+        size,
+        mtime,
+        artist,
+        title,
+        album,
+        dur);
+  }
+
+  synchronized List<String> knownPaths() {
+    List<String> out = new ArrayList<>();
+    try (PreparedStatement p = prep("SELECT path FROM tracks WHERE missing=0");
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) out.add(r.getString(1));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
+  }
+
+  void markMissing(String path) {
+    run("UPDATE tracks SET missing=1 WHERE path_key=?", Track.key(path));
+  }
+
+  synchronized long idOf(String path) {
+    try (PreparedStatement p = prep("SELECT id FROM tracks WHERE path_key=?", Track.key(path));
+        ResultSet r = p.executeQuery()) {
+      return r.next() ? r.getLong(1) : -1;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void saveAnalysis(
+      long id, double bpm, int keyId, double gain, double start, double end, String analysis) {
+    run(
+        "UPDATE tracks SET bpm=?, key_id=?, gain=?, sound_start=?, sound_end=?, analysis=?"
+            + " WHERE id=?",
+        bpm,
+        keyId,
+        gain,
+        start,
+        end,
+        analysis,
+        id);
+  }
+
+  @Override
+  public synchronized byte[] wave(long id) {
+    try (PreparedStatement p = prep("SELECT wave FROM tracks WHERE id=?", id);
+        ResultSet r = p.executeQuery()) {
+      return r.next() ? r.getBytes(1) : null;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void saveWave(long id, byte[] wave) {
+    run("UPDATE tracks SET wave=? WHERE id=?", wave, id);
+  }
+
+  @Override
+  public synchronized List<Long> queue(Side side) {
+    List<Long> out = new ArrayList<>();
+    try (PreparedStatement p =
+            prep(
+                "SELECT q.track_id FROM queue q JOIN tracks t ON t.id=q.track_id"
+                    + " WHERE q.side=? AND t.missing=0 ORDER BY q.position",
+                side.ordinal());
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) out.add(r.getLong(1));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
+  }
+
+  @Override
+  public synchronized void saveQueue(Side side, List<Long> ids) {
+    transaction(
+        () -> {
+          run("DELETE FROM queue WHERE side=?", side.ordinal());
+          for (int i = 0; i < ids.size(); i++)
+            run("INSERT INTO queue VALUES(?,?,?)", side.ordinal(), i, ids.get(i));
+        });
+  }
+
+  @Override
+  public synchronized long playStarted(long trackId) {
+    // Deux lancements peuvent tomber sur le même instant d'horloge, alors que la date est unique.
+    Instant at = Instant.now();
+    while (run(
+            "INSERT OR IGNORE INTO plays(track_id,started_at,source) VALUES(?,?,'platines')",
+            trackId,
+            at.toString())
+        == 0) at = at.plusNanos(1000);
+    long id;
+    try (PreparedStatement p = prep("SELECT last_insert_rowid()");
+        ResultSet r = p.executeQuery()) {
+      id = r.next() ? r.getLong(1) : -1;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    run("UPDATE tracks SET starts=starts+1 WHERE id=?", trackId);
+    return id;
+  }
+
+  @Override
+  public synchronized void playFinished(long playId, boolean full) {
+    int n = run("UPDATE plays SET full=? WHERE id=? AND full IS NULL", full ? 1 : 0, playId);
+    if (n > 0 && full)
+      run(
+          "UPDATE tracks SET fulls=fulls+1 WHERE id=(SELECT track_id FROM plays WHERE id=?)",
+          playId);
+  }
+
+  @Override
+  public void setThumbs(long trackId, int thumbs) {
+    run("UPDATE tracks SET thumbs=? WHERE id=?", thumbs, trackId);
+  }
+
+  @Override
+  public synchronized String setting(String k, String fallback) {
+    try (PreparedStatement p = prep("SELECT v FROM settings WHERE k=?", k);
+        ResultSet r = p.executeQuery()) {
+      return r.next() ? r.getString(1) : fallback;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void setSetting(String k, String v) {
+    run("INSERT INTO settings VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v);
+  }
+
+  @Override
+  public synchronized void close() {
+    try {
+      db.close();
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}

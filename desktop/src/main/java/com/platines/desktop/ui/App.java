@@ -1,0 +1,520 @@
+package com.platines.desktop.ui;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.platines.core.Decoder;
+import com.platines.core.Levels;
+import com.platines.core.Mixer;
+import com.platines.core.Output;
+import com.platines.core.Progress;
+import com.platines.core.Session;
+import com.platines.core.Side;
+import com.platines.core.Track;
+import com.platines.desktop.AudioEngine;
+import com.platines.desktop.Ffmpeg;
+import com.platines.desktop.Jobs;
+import com.platines.desktop.MixxxImport;
+import com.platines.desktop.SqliteStore;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import javax.imageio.ImageIO;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/** La fenêtre : deux platines et le mixer en haut, la liste entre les deux files en bas. */
+public final class App {
+  private final SqliteStore store;
+  private final Path root;
+  private final Mixer mixer;
+  private final Session session;
+  private final AudioEngine engine;
+  private final ExecutorService background =
+      Executors.newFixedThreadPool(
+          2,
+          r -> {
+            Thread t = new Thread(r, "platines-fond");
+            t.setDaemon(true);
+            return t;
+          });
+  private final JFrame frame = new JFrame("Platines");
+  private final JLabel status = new JLabel(" ");
+  private final JLabel notice = new JLabel();
+  private JMenuItem analyse;
+  final JPopupMenu menu = new JPopupMenu();
+  DeckPanel left, right;
+  MixerPanel mixerPanel;
+  QueuePanel leftQueue, rightQueue;
+  LibraryPanel library;
+  private final List<String> devices;
+  private Progress lastProgress;
+  // Dernière place de la fenêtre quand elle n'était ni agrandie ni réduite.
+  private java.awt.Rectangle place = new java.awt.Rectangle();
+  private boolean audio;
+  private final Jobs jobs;
+  private long lastTick = System.nanoTime();
+  private int ticks;
+
+  private App(SqliteStore store, Path root) {
+    this(store, root, new Ffmpeg(root), AudioEngine.devices());
+  }
+
+  /** Construit la fenêtre sans l'afficher et sans ouvrir de sortie audio. */
+  App(SqliteStore store, Path root, Decoder decoder, List<String> devices) {
+    this.store = store;
+    this.root = root;
+    this.devices = devices;
+    Texts.use(
+        System.getProperty("platines.lang", store.setting("language", Texts.systemLanguage())));
+    mixer = new Mixer(decoder);
+    session = new Session(mixer, store);
+    Levels.restore(store, mixer, session);
+    session.restoreState();
+    engine = new AudioEngine(mixer);
+    jobs =
+        new Jobs(
+            store,
+            root,
+            p -> SwingUtilities.invokeLater(() -> show(p)),
+            () -> SwingUtilities.invokeLater(this::reload));
+
+    build();
+    frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    frame.addWindowListener(
+        new WindowAdapter() {
+          @Override
+          public void windowClosed(WindowEvent e) {
+            shutdown();
+          }
+        });
+  }
+
+  private void show(Progress progress) {
+    lastProgress = progress;
+    status.setText(Texts.describe(progress));
+  }
+
+  /** Change la langue sans relancer : on refait les panneaux, le mixer et le son continuent. */
+  void setLanguage(String language) {
+    if (language.equals(Texts.language())) return;
+    Texts.use(language);
+    store.setSetting("language", language);
+    mixer.eject(mixer.preview());
+    build();
+    if (lastProgress != null) status.setText(Texts.describe(lastProgress));
+    if (!notice.getText().isEmpty()) notice.setText(Texts.t("outputs.skipped"));
+  }
+
+  /** Construit tout ce qui porte du texte, dans la langue en cours. */
+  private void build() {
+    left =
+        new DeckPanel(
+            Side.LEFT,
+            mixer,
+            session,
+            store,
+            () -> root,
+            background,
+            devices,
+            device -> outputChosen(Side.LEFT, device),
+            () -> library.setTracks(store.tracks()));
+    right =
+        new DeckPanel(
+            Side.RIGHT,
+            mixer,
+            session,
+            store,
+            () -> root,
+            background,
+            devices,
+            device -> outputChosen(Side.RIGHT, device),
+            () -> library.setTracks(store.tracks()));
+    mixerPanel = new MixerPanel(mixer, session);
+    leftQueue = new QueuePanel(Side.LEFT, session);
+    rightQueue = new QueuePanel(Side.RIGHT, session);
+    library = new LibraryPanel(mixer, session, store);
+
+    JPanel content = new JPanel(new BorderLayout());
+    content.add(toolbar(), BorderLayout.NORTH);
+    JPanel top = new JPanel(new GridBagLayout());
+    GridBagConstraints c = new GridBagConstraints();
+    c.fill = GridBagConstraints.BOTH;
+    c.weighty = 1;
+    c.weightx = 1;
+    top.add(left, c);
+    c.weightx = 0;
+    top.add(mixerPanel, c);
+    c.weightx = 1;
+    top.add(right, c);
+    left.setPreferredSize(new Dimension(480, 310));
+    right.setPreferredSize(new Dimension(480, 310));
+    mixerPanel.setPreferredSize(new Dimension(300, 310));
+    JPanel bottom = new JPanel(new BorderLayout());
+    bottom.add(leftQueue, BorderLayout.WEST);
+    bottom.add(library, BorderLayout.CENTER);
+    bottom.add(rightQueue, BorderLayout.EAST);
+    JPanel body = new JPanel(new BorderLayout());
+    body.add(top, BorderLayout.NORTH);
+    body.add(bottom, BorderLayout.CENTER);
+    content.add(body, BorderLayout.CENTER);
+    frame.setContentPane(content);
+    FileDrop.install(content, jobs::add);
+    reload();
+    refreshHeadphones();
+    left.refresh();
+    right.refresh();
+    mixerPanel.refresh();
+    leftQueue.refresh();
+    rightQueue.refresh();
+    frame.revalidate();
+    frame.repaint();
+  }
+
+  /** Une seule ligne : le menu à gauche, les messages à sa suite. */
+  private JPanel toolbar() {
+    JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+    JMenuItem folder = new JMenuItem(Texts.t("menu.addFolder"));
+    folder.setToolTipText(Texts.tip("addFolder"));
+    folder.addActionListener(e -> chooseMusic(JFileChooser.DIRECTORIES_ONLY));
+    JMenuItem files = new JMenuItem(Texts.t("menu.addTracks"));
+    files.setToolTipText(Texts.tip("addTracks"));
+    files.addActionListener(e -> chooseMusic(JFileChooser.FILES_ONLY));
+    JMenuItem scan = new JMenuItem(Texts.t("menu.scan"));
+    scan.setToolTipText(Texts.tip("scan"));
+    scan.addActionListener(e -> jobs.scan());
+    JMenuItem mixxx = new JMenuItem(Texts.t("menu.importMixxx"));
+    mixxx.setToolTipText(Texts.tip("importMixxx"));
+    mixxx.addActionListener(
+        e -> {
+          Path found = MixxxImport.defaultDatabase();
+          if (java.nio.file.Files.isRegularFile(found)) jobs.importMixxx(found);
+          else chooseMixxx();
+        });
+    JMenuItem otherMixxx = new JMenuItem(Texts.t("menu.chooseMixxx"));
+    otherMixxx.setToolTipText(Texts.tip("chooseMixxx"));
+    otherMixxx.addActionListener(e -> chooseMixxx());
+    analyse = new JMenuItem();
+    analyse.setToolTipText(Texts.tip("analyse"));
+    analyse.addActionListener(e -> jobs.analyse());
+    JMenu languages = new JMenu(Texts.t("menu.language"));
+    languages.setToolTipText(Texts.tip("language"));
+    javax.swing.ButtonGroup oneLanguage = new javax.swing.ButtonGroup();
+    for (String code : Texts.LANGUAGES) {
+      JRadioButtonMenuItem choice =
+          new JRadioButtonMenuItem(
+              code.equals("fr") ? "Français" : "English", code.equals(Texts.language()));
+      choice.addActionListener(e -> setLanguage(code));
+      oneLanguage.add(choice);
+      languages.add(choice);
+    }
+    JMenuItem outputs = new JMenuItem(Texts.t("menu.outputs"));
+    outputs.setToolTipText(Texts.tip("outputs"));
+    outputs.addActionListener(
+        e -> {
+          List<Output> chosen = OutputsDialog.ask(frame, outputs());
+          if (chosen == null) return;
+          store.setSetting("outputs", Output.format(chosen));
+          refreshHeadphones();
+          startAudio();
+        });
+    menu.removeAll();
+    menu.add(folder);
+    menu.add(files);
+    menu.add(scan);
+    menu.addSeparator();
+    menu.add(mixxx);
+    menu.add(otherMixxx);
+    menu.addSeparator();
+    menu.add(analyse);
+    menu.addSeparator();
+    menu.add(outputs);
+    menu.add(languages);
+    JButton burger = new JButton(new BurgerIcon());
+    burger.setFocusable(false);
+    burger.setName("burger");
+    burger.setToolTipText(Texts.tip("burger"));
+    burger.addActionListener(e -> menu.show(burger, 0, burger.getHeight()));
+    bar.add(burger);
+    bar.add(status);
+    notice.setForeground(new java.awt.Color(0xff8c1a));
+    bar.add(notice);
+    return bar;
+  }
+
+  private void chooseMusic(int mode) {
+    JFileChooser chooser = new JFileChooser();
+    chooser.setFileSelectionMode(mode);
+    chooser.setMultiSelectionEnabled(true);
+    chooser.setDialogTitle(
+        mode == JFileChooser.DIRECTORIES_ONLY
+            ? Texts.t("chooser.folder")
+            : Texts.t("chooser.tracks"));
+    if (mode == JFileChooser.FILES_ONLY)
+      chooser.setFileFilter(
+          new javax.swing.filechooser.FileNameExtensionFilter(
+              Texts.t("chooser.musicFilter"),
+              "mp3",
+              "ogg",
+              "oga",
+              "opus",
+              "flac",
+              "m4a",
+              "aac",
+              "wav",
+              "wma"));
+    if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
+    jobs.add(java.util.Arrays.stream(chooser.getSelectedFiles()).map(File::toPath).toList());
+  }
+
+  private void chooseMixxx() {
+    Path usual = MixxxImport.defaultDatabase();
+    JFileChooser chooser = new JFileChooser(usual.getParent().toFile());
+    chooser.setDialogTitle(Texts.t("chooser.mixxx"));
+    chooser.setFileFilter(
+        new javax.swing.filechooser.FileNameExtensionFilter(
+            Texts.t("chooser.mixxxFilter"), "sqlite"));
+    chooser.setSelectedFile(usual.toFile());
+    if (chooser.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION)
+      jobs.importMixxx(chooser.getSelectedFile().toPath());
+  }
+
+  /** Trois traits, dessinés : le caractère ☰ manque dans certaines polices. */
+  private static final class BurgerIcon implements javax.swing.Icon {
+    public int getIconWidth() {
+      return 16;
+    }
+
+    public int getIconHeight() {
+      return 16;
+    }
+
+    public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+      g.setColor(c.getForeground());
+      for (int i = 0; i < 3; i++) g.fillRect(x, y + 2 + i * 5, 16, 2);
+    }
+  }
+
+  Mixer mixer() {
+    return mixer;
+  }
+
+  Session session() {
+    return session;
+  }
+
+  private void outputChosen(Side side, String device) {
+    Levels.saveRoute(store, side, device);
+    if (audio) startAudio();
+  }
+
+  private List<Output> outputs() {
+    List<String> devices = AudioEngine.devices();
+    String fallback =
+        devices.isEmpty()
+            ? ""
+            : Output.format(List.of(new Output(devices.get(0), Output.Role.MASTER, 0)));
+    return Output.parse(store.setting("outputs", fallback));
+  }
+
+  private void refreshHeadphones() {
+    boolean available = outputs().stream().anyMatch(o -> o.role() != Output.Role.MASTER);
+    mixerPanel.setHeadphonesAvailable(available);
+    left.setHeadphonesAvailable(available);
+    right.setHeadphonesAvailable(available);
+    library.setHeadphonesAvailable(available);
+  }
+
+  private void startAudio() {
+    audio = true;
+    engine.start(outputs());
+    left.showOutput();
+    right.showOutput();
+    notice.setText(engine.defaultSkipped() ? Texts.t("outputs.skipped") : "");
+    if (!engine.problems().isEmpty())
+      JOptionPane.showMessageDialog(
+          frame,
+          Texts.t("outputs.failed")
+              + "\n"
+              + String.join(
+                  "\n",
+                  engine.problems().stream()
+                      .map(
+                          p ->
+                              p.device()
+                                  + " : "
+                                  + (p.detail() == null
+                                      ? Texts.t("outputs.deviceMissing")
+                                      : p.detail()))
+                      .toList()),
+          Texts.t("outputs.title"),
+          JOptionPane.WARNING_MESSAGE);
+  }
+
+  private void reload() {
+    List<Track> tracks = store.tracks();
+    library.setTracks(tracks);
+    session.reload();
+    long todo = tracks.stream().filter(t -> t.analysis().isEmpty()).count();
+    analyse.setText(
+        jobs.analysing() ? Texts.t("menu.stopAnalysis") : Texts.t("menu.analyse", todo));
+    analyse.setEnabled(todo > 0 || jobs.analysing());
+  }
+
+  void tick() {
+    long now = System.nanoTime();
+    session.tick((now - lastTick) / 1e9);
+    lastTick = now;
+    left.refresh();
+    right.refresh();
+    mixerPanel.refresh();
+    leftQueue.refresh();
+    rightQueue.refresh();
+    library.refresh();
+    // Les compteurs d'écoute changent rarement : une relecture par seconde suffit.
+    if (++ticks % 30 == 0) {
+      library.setTracks(store.tracks());
+      // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
+      session.saveState();
+    }
+  }
+
+  /** Tout ce qu'on doit retrouver au prochain lancement. */
+  void save() {
+    session.saveState();
+    Levels.save(store, mixer, session);
+  }
+
+  private void shutdown() {
+    save();
+    store.setSetting("window", WindowPlace.encode(place, frame.getExtendedState()));
+    jobs.stop();
+    engine.close();
+    store.close();
+    System.exit(0);
+  }
+
+  public static void open(SqliteStore store, Path root) {
+    FlatDarkLaf.setup();
+    SwingUtilities.invokeLater(
+        () -> {
+          App app = new App(store, root);
+          app.placeWindow();
+          app.frame.setVisible(true);
+          app.startAudio();
+          new Timer(33, e -> app.tick()).start();
+          // Premier lancement : import puis scan. Ensuite : on cherche juste les nouveaux fichiers.
+          if (store.tracks().isEmpty()) app.jobs.firstRun();
+          else app.jobs.scan();
+        });
+  }
+
+  /** Remet la fenêtre où elle était, si cet écran est encore là. */
+  private void placeWindow() {
+    List<java.awt.Rectangle> screens =
+        java.util.Arrays.stream(
+                java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+            .map(d -> d.getDefaultConfiguration().getBounds())
+            .toList();
+    String saved = store.setting("window", "");
+    java.awt.Rectangle before = WindowPlace.bounds(saved, screens);
+    if (before == null) {
+      frame.setSize(1400, 860);
+      frame.setLocationRelativeTo(null);
+    } else frame.setBounds(before);
+    place = frame.getBounds();
+    frame.addComponentListener(
+        new java.awt.event.ComponentAdapter() {
+          @Override
+          public void componentMoved(java.awt.event.ComponentEvent e) {
+            remember();
+          }
+
+          @Override
+          public void componentResized(java.awt.event.ComponentEvent e) {
+            remember();
+          }
+
+          private void remember() {
+            // Plus tard : au moment de l'agrandissement, la taille change avant l'état.
+            SwingUtilities.invokeLater(
+                () -> {
+                  if (frame.getExtendedState() == JFrame.NORMAL) place = frame.getBounds();
+                });
+          }
+        });
+    if (WindowPlace.maximized(saved)) frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+  }
+
+  /** Dessine la fenêtre dans un PNG sans l'afficher ni ouvrir de sortie audio. */
+  public static void screenshot(SqliteStore store, Path root, File png) throws Exception {
+    FlatDarkLaf.setup();
+    App[] holder = new App[1];
+    SwingUtilities.invokeAndWait(
+        () -> {
+          App app = holder[0] = new App(store, root);
+          List<Track> tracks =
+              store.tracks().stream()
+                  .filter(t -> t.analysis().equals("mixxx") && t.duration() > 180)
+                  .limit(14)
+                  .toList();
+          if (tracks.size() == 14) {
+            app.session.split(tracks.subList(2, 14));
+            app.session.load(Side.LEFT, tracks.get(0));
+            app.session.load(Side.RIGHT, tracks.get(1));
+          }
+          app.tick();
+        });
+    Thread.sleep(6000); // le temps de calculer les deux formes d'onde
+    SwingUtilities.invokeAndWait(
+        () -> {
+          App app = holder[0];
+          app.tick();
+          String[] size = System.getProperty("platines.size", "1400x830").split("x");
+          int w = Integer.parseInt(size[0]), h = Integer.parseInt(size[1]);
+          app.frame.setSize(w, h + 30);
+          app.frame.addNotify();
+          app.frame.validate();
+          BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+          var pane = app.frame.getContentPane();
+          pane.setSize(w, h);
+          layoutTree(pane);
+          Graphics2D g = img.createGraphics();
+          pane.printAll(g);
+          g.dispose();
+          try {
+            ImageIO.write(img, "png", png);
+          } catch (IOException e) {
+            throw new IllegalStateException(e);
+          }
+          for (var l : app.frame.getWindowListeners()) app.frame.removeWindowListener(l);
+          app.frame.dispose();
+        });
+  }
+
+  private static void layoutTree(java.awt.Component c) {
+    c.doLayout();
+    if (c instanceof java.awt.Container box)
+      for (java.awt.Component child : box.getComponents()) layoutTree(child);
+  }
+}

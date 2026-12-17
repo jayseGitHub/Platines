@@ -1,0 +1,29 @@
+plugins {
+    id 'java-library'
+    alias(libs.plugins.spotless)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // 21 : niveau que l'app Android pourra consommer.
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    testImplementation libs.junit
+}
+
+test {
+    useJUnit()
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat('1.35.0')
+    }
+}

@@ -1,0 +1,41 @@
+-- Version 0. Ne pas modifier : les changements vont dans Schema.MIGRATIONS (Java).
+CREATE TABLE IF NOT EXISTS tracks (
+  id INTEGER PRIMARY KEY,
+  path TEXT NOT NULL,
+  path_key TEXT NOT NULL UNIQUE,
+  size INTEGER NOT NULL DEFAULT 0,
+  mtime INTEGER NOT NULL DEFAULT 0,
+  missing INTEGER NOT NULL DEFAULT 0,
+  artist TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  album TEXT NOT NULL DEFAULT '',
+  duration REAL NOT NULL DEFAULT 0,
+  bpm REAL NOT NULL DEFAULT 0,
+  key_id INTEGER NOT NULL DEFAULT 0,
+  gain REAL NOT NULL DEFAULT 0,
+  sound_start REAL NOT NULL DEFAULT 0,
+  sound_end REAL NOT NULL DEFAULT 0,
+  analysis TEXT NOT NULL DEFAULT '',
+  starts INTEGER NOT NULL DEFAULT 0,
+  fulls INTEGER NOT NULL DEFAULT 0,
+  mixxx_plays INTEGER NOT NULL DEFAULT 0,
+  wave BLOB
+);
+CREATE TABLE IF NOT EXISTS plays (
+  id INTEGER PRIMARY KEY,
+  track_id INTEGER NOT NULL REFERENCES tracks(id),
+  started_at TEXT NOT NULL,
+  full INTEGER,
+  source TEXT NOT NULL,
+  UNIQUE (track_id, started_at, source)
+);
+CREATE TABLE IF NOT EXISTS queue (
+  side INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  track_id INTEGER NOT NULL REFERENCES tracks(id),
+  PRIMARY KEY (side, position)
+);
+CREATE TABLE IF NOT EXISTS settings (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);

@@ -1,0 +1,685 @@
+package com.platines.desktop.ui;
+
+import static org.junit.Assert.*;
+
+import com.platines.core.Deck;
+import com.platines.core.Decoder;
+import com.platines.core.Mixer;
+import com.platines.core.PcmSource;
+import com.platines.core.Session;
+import com.platines.core.Side;
+import com.platines.core.Track;
+import com.platines.desktop.SqliteStore;
+import java.awt.Component;
+import java.awt.Container;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.AbstractButton;
+import javax.swing.JList;
+import javax.swing.JSlider;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+/**
+ * Clique les vrais boutons de la fenêtre, construite sans être affichée. Pas de sortie audio : le
+ * mixer est avancé à la main.
+ */
+public class ButtonsTest {
+  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+
+  private SqliteStore store;
+  private App app;
+  private Mixer mixer;
+  private Session session;
+  private List<Track> tracks;
+
+  private static final Decoder CONSTANT =
+      (track, from) ->
+          new PcmSource() {
+            long left = Math.round((track.duration() - from) * Mixer.RATE);
+
+            public int read(float[] dst, int frames) {
+              if (left <= 0) return -1;
+              int n = (int) Math.min(frames, left);
+              java.util.Arrays.fill(dst, 0, n * 2, 0.5f);
+              left -= n;
+              return n;
+            }
+
+            public void close() {}
+          };
+
+  @Before
+  public void setUp() throws Exception {
+    Path root = tmp.getRoot().toPath();
+    store = new SqliteStore(root.resolve("test.db"));
+    // putFile est interne au paquet desktop : on remplit la base comme le ferait un scan.
+    Method put =
+        SqliteStore.class.getDeclaredMethod(
+            "putFile",
+            String.class,
+            long.class,
+            long.class,
+            String.class,
+            String.class,
+            String.class,
+            double.class);
+    put.setAccessible(true);
+    for (int i = 1; i <= 6; i++) put.invoke(store, i + ".mp3", 1L, 1L, "A", "t" + i, "", 120.0);
+    store.setSetting("outputs", "MASTER|0|Enceintes\nCUE|0|Casque USB");
+    // Les tests retrouvent les boutons par leur texte : langue fixe, quel que soit le système.
+    store.setSetting("language", "fr");
+    tracks = store.tracks();
+    edt(this::build);
+  }
+
+  private void build() {
+    app = new App(store, tmp.getRoot().toPath(), CONSTANT, List.of("Enceintes", "JBL"));
+    mixer = app.mixer();
+    session = app.session();
+  }
+
+  @After
+  public void tearDown() {
+    store.close();
+  }
+
+  private static void edt(Runnable r) throws Exception {
+    SwingUtilities.invokeAndWait(r);
+  }
+
+  private static <T> List<T> all(Component root, Class<T> type) {
+    List<T> out = new ArrayList<>();
+    if (type.isInstance(root)) out.add(type.cast(root));
+    if (root instanceof Container c)
+      for (Component child : c.getComponents()) out.addAll(all(child, type));
+    return out;
+  }
+
+  // Les boutons à picto n'ont plus de texte : on les retrouve par leur nom.
+  private static final java.util.Map<String, String> IDS =
+      java.util.Map.ofEntries(
+          java.util.Map.entry("Lecture", "play"),
+          java.util.Map.entry("Pause", "play"),
+          java.util.Map.entry("Début", "start"),
+          java.util.Map.entry("Suivant", "next"),
+          java.util.Map.entry("Éjecter", "eject"),
+          java.util.Map.entry("Casque", "cue"),
+          java.util.Map.entry("◀ Gauche", "toLeft"),
+          java.util.Map.entry("Droite ▶", "toRight"),
+          java.util.Map.entry("Scinder en deux", "split"),
+          java.util.Map.entry("Préécoute", "preview"),
+          java.util.Map.entry("Mélanger", "order"));
+
+  private static AbstractButton button(Component root, String text) {
+    String id = IDS.getOrDefault(text, text);
+    return all(root, AbstractButton.class).stream()
+        .filter(b -> text.equals(b.getText()) || id.equals(b.getName()))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("Pas de bouton « " + text + " »"));
+  }
+
+  private void click(Component root, String text) {
+    AbstractButton b = button(root, text);
+    assertTrue("« " + text + " » est grisé", b.isEnabled());
+    b.doClick(0);
+    app.tick();
+  }
+
+  private void run(double seconds) {
+    float[] out = new float[4410 * 2], cue = new float[4410 * 2];
+    for (int i = 0; i < Math.round(seconds * 10); i++) {
+      mixer.render(out, cue, 4410);
+      session.tick(0.1);
+    }
+    app.tick();
+  }
+
+  private DeckPanel panel(Side s) {
+    return s == Side.LEFT ? app.left : app.right;
+  }
+
+  private Deck deck(Side s) {
+    return mixer.deck(s);
+  }
+
+  private Deck startPlaying(Side side, boolean auto) {
+    session.enqueue(side, tracks.subList(0, 2));
+    session.enqueue(side.other(), tracks.subList(2, 4));
+    session.loadNext(side.other());
+    mixer.setCrossfader(side == Side.LEFT ? -1 : 1);
+    app.tick();
+    click(panel(side), "Lecture");
+    if (auto) click(app.mixerPanel, "Auto DJ");
+    run(5);
+    return deck(side);
+  }
+
+  private void deckButtons(Side side, boolean auto) {
+    Deck d = startPlaying(side, auto);
+    Deck other = deck(side.other());
+    assertTrue(d.playing());
+    assertEquals(tracks.get(0).id(), d.track().id());
+    assertFalse(other.playing());
+
+    click(panel(side), "Suivant");
+    run(2);
+    assertEquals(tracks.get(1).id(), d.track().id());
+    assertTrue("Suivant enchaîne sur la même platine", d.playing());
+    assertFalse("Suivant ne lance pas l'autre platine", other.playing());
+
+    click(panel(side), "Pause");
+    run(2);
+    assertFalse("Pause tient", d.playing());
+    assertFalse(other.playing());
+
+    click(panel(side), "Début");
+    run(2);
+    assertEquals(0, d.position(), 0.01);
+    assertFalse("Début ne relance pas", d.playing());
+    assertFalse(other.playing());
+
+    click(panel(side), "Lecture");
+    run(2);
+    assertTrue(d.playing());
+
+    click(panel(side), "Éjecter");
+    run(2);
+    assertNull(d.track());
+    assertFalse("Éjecter ne lance pas l'autre platine", other.playing());
+  }
+
+  @Test
+  public void leftDeck() throws Exception {
+    edt(() -> deckButtons(Side.LEFT, false));
+  }
+
+  @Test
+  public void leftDeckWithAutoDj() throws Exception {
+    edt(() -> deckButtons(Side.LEFT, true));
+  }
+
+  @Test
+  public void rightDeck() throws Exception {
+    edt(() -> deckButtons(Side.RIGHT, false));
+  }
+
+  @Test
+  public void rightDeckWithAutoDj() throws Exception {
+    edt(() -> deckButtons(Side.RIGHT, true));
+  }
+
+  @Test
+  public void nextIsGreyedOutWhenTheQueueIsEmpty() throws Exception {
+    edt(
+        () -> {
+          app.tick();
+          assertFalse(button(app.right, "Suivant").isEnabled());
+          session.enqueue(Side.RIGHT, tracks.subList(0, 1));
+          app.tick();
+          assertTrue(button(app.right, "Suivant").isEnabled());
+          assertFalse(button(app.left, "Suivant").isEnabled());
+        });
+  }
+
+  @Test
+  public void deckHeadphoneButtons() throws Exception {
+    edt(
+        () -> {
+          app.tick();
+          click(app.right, "Casque");
+          assertTrue(deck(Side.RIGHT).pfl());
+          assertFalse(deck(Side.LEFT).pfl());
+          click(app.left, "Casque");
+          assertTrue(deck(Side.LEFT).pfl());
+        });
+  }
+
+  @Test
+  public void fadeButtonAndCrossfader() throws Exception {
+    edt(
+        () -> {
+          startPlaying(Side.LEFT, false);
+          click(app.mixerPanel, "Fondu");
+          assertTrue(session.fading());
+          run(2);
+          // L'affichage qui suit le fondu ne doit pas compter comme un geste.
+          app.tick();
+          assertTrue(session.fading());
+          Fader fader = all(app.mixerPanel, Fader.class).get(0);
+          assertEquals(mixer.crossfader(), fader.value(), 1e-9);
+          fader.slideTo(-0.4);
+          assertFalse(session.fading());
+          assertEquals(-0.4, mixer.crossfader(), 1e-9);
+        });
+  }
+
+  @Test
+  public void fadeButtonKeepsTheTrackYouLeave() throws Exception {
+    edt(
+        () -> {
+          Deck left = startPlaying(Side.LEFT, true);
+          long id = left.track().id();
+          click(app.mixerPanel, "Fondu");
+          run(12);
+          assertFalse(session.fading());
+          assertEquals(1, mixer.crossfader(), 1e-6);
+          assertEquals(id, left.track().id());
+          click(app.left, "Pause");
+          run(3);
+          assertFalse(left.playing());
+          assertTrue(deck(Side.RIGHT).playing());
+        });
+  }
+
+  @Test
+  public void outputsDialogTextStaysOnItsLinesWhenSpaceIsShort() throws Exception {
+    edt(
+        () -> {
+          // Avec le thème de l'appli : c'est lui qui donne aux labels HTML une largeur minimale.
+          com.formdev.flatlaf.FlatDarkLaf.setup();
+          var form = new OutputsDialog.Form(List.of("Enceintes", "Casque"), List.of());
+          java.awt.Dimension ideal = form.panel.getPreferredSize();
+          List<javax.swing.JLabel> labels = all(form.panel, javax.swing.JLabel.class);
+          labels.removeIf(l -> l.getParent() != form.panel);
+          form.panel.setSize(ideal);
+          form.panel.doLayout();
+          List<Integer> heights = labels.stream().map(Component::getWidth).toList();
+          // Il manque 3 px (arrondi d'un écran en 125 % par exemple) : rien ne doit se replier.
+          form.panel.setSize(ideal.width - 3, ideal.height);
+          form.panel.invalidate();
+          form.panel.doLayout();
+          for (int i = 0; i < labels.size(); i++)
+            assertEquals(
+                "Largeur de « " + labels.get(i).getText() + " »",
+                (int) heights.get(i),
+                labels.get(i).getWidth());
+          try {
+            javax.swing.UIManager.setLookAndFeel(
+                javax.swing.UIManager.getCrossPlatformLookAndFeelClassName());
+          } catch (Exception e) {
+            throw new IllegalStateException(e);
+          }
+        });
+  }
+
+  @Test
+  public void slidersGoToTheRightSetting() throws Exception {
+    edt(
+        () -> {
+          List<JSlider> s = all(app.mixerPanel, JSlider.class);
+          assertEquals(4, s.size());
+          s.get(0).setValue(30);
+          s.get(1).setValue(40);
+          s.get(2).setValue(50);
+          s.get(3).setValue(60);
+          all(app.mixerPanel, Fader.class).get(1).slideTo(0.7);
+          assertEquals(0.3, deck(Side.LEFT).volume(), 1e-9);
+          assertEquals(0.4, deck(Side.RIGHT).volume(), 1e-9);
+          assertEquals(0.5, mixer.master(), 1e-9);
+          assertEquals(0.6, mixer.headphones(), 1e-9);
+          assertEquals(0.7, mixer.headMix(), 1e-9);
+        });
+  }
+
+  @Test
+  public void headphoneControlsAreGreyedOutWithoutAHeadphoneOutput() throws Exception {
+    store.setSetting("outputs", "MASTER|0|Enceintes\nMASTER|0|Casque Realtek");
+    edt(
+        () -> {
+          build();
+          app.tick();
+          assertFalse(button(app.left, "Casque").isEnabled());
+          assertFalse(button(app.right, "Casque").isEnabled());
+          assertFalse(button(app.library, "Préécoute").isEnabled());
+          List<JSlider> s = all(app.mixerPanel, JSlider.class);
+          assertTrue(s.get(2).isEnabled());
+          assertFalse(s.get(3).isEnabled());
+          Fader mix = all(app.mixerPanel, Fader.class).get(1);
+          assertFalse(mix.isEnabled());
+          mix.slideTo(0.7);
+          assertEquals(0, mixer.headMix(), 1e-9);
+        });
+  }
+
+  @Test
+  public void burgerMenuHoldsAllTheActions() throws Exception {
+    edt(
+        () ->
+            assertEquals(
+                List.of(
+                    "Ajouter un dossier…",
+                    "Ajouter des morceaux…",
+                    "Chercher les nouveaux morceaux",
+                    "Importer depuis Mixxx",
+                    "Choisir une base Mixxx…",
+                    "Analyser (6)",
+                    "Sorties audio…",
+                    "Langue / Language"),
+                all(app.menu, AbstractButton.class).stream()
+                    .map(AbstractButton::getText)
+                    .toList()));
+  }
+
+  @Test
+  public void switchingToEnglishKeepsTheMusicPlaying() throws Exception {
+    edt(
+        () -> {
+          startPlaying(Side.LEFT, false);
+          language("Français").doClick(0);
+          assertTrue(
+              "Recliquer la langue en cours la laisse cochée", language("Français").isSelected());
+          language("English").doClick(0);
+          assertTrue(language("English").isSelected());
+          assertFalse(language("Français").isSelected());
+          app.tick();
+          assertTrue("La musique ne s'arrête pas", deck(Side.LEFT).playing());
+          assertTrue(tip(app.left, "play").contains("<b>Pause</b>"));
+          assertTrue(tip(app.right, "play").contains("<b>Play</b>"));
+          assertTrue(tip(app.right, "eject").contains("<b>Eject</b>"));
+          button(app.mixerPanel, "Fade");
+          button(app.leftQueue, "Remove");
+          assertTrue(tip(app.library, "split").contains("<b>Split in two</b>"));
+          assertTrue(
+              all(app.menu, AbstractButton.class).stream()
+                  .anyMatch(b -> "Audio outputs…".equals(b.getText())));
+          assertEquals("Artist", all(app.library, JTable.class).get(0).getModel().getColumnName(0));
+          click(app.left, "Pause");
+          assertFalse("Les nouveaux boutons sont branchés", deck(Side.LEFT).playing());
+          build();
+          assertTrue(tip(app.left, "eject").contains("<b>Eject</b>"));
+          language("Français").doClick(0);
+          assertTrue(tip(app.left, "eject").contains("<b>Éjecter</b>"));
+        });
+  }
+
+  private static String tip(Component root, String id) {
+    return button(root, id).getToolTipText();
+  }
+
+  private AbstractButton orderItem(String id) {
+    return java.util.Arrays.stream(app.library.orderMenu.getComponents())
+        .filter(c -> c instanceof AbstractButton b && id.equals(b.getName()))
+        .map(c -> (AbstractButton) c)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private AbstractButton language(String name) {
+    for (Component c : app.menu.getComponents())
+      if (c instanceof javax.swing.JMenu m)
+        for (Component item : m.getMenuComponents())
+          if (item instanceof AbstractButton b && name.equals(b.getText())) return b;
+    throw new AssertionError("Pas de langue « " + name + " »");
+  }
+
+  @Test
+  public void reopeningPutsEverythingBack() throws Exception {
+    edt(
+        () -> {
+          session.enqueue(Side.LEFT, tracks.subList(0, 3));
+          session.enqueue(Side.RIGHT, tracks.subList(3, 6));
+          click(app.left, "Lecture");
+          session.loadNext(Side.RIGHT);
+          mixer.seek(deck(Side.RIGHT), 42);
+          deck(Side.RIGHT).setPfl(true);
+          deck(Side.LEFT).setVolume(0.35);
+          run(5);
+          click(app.mixerPanel, "Auto DJ");
+          mixer.setCrossfader(-0.6);
+          double left = deck(Side.LEFT).position();
+          app.save();
+          build();
+          app.tick();
+          assertEquals(tracks.get(0).id(), deck(Side.LEFT).track().id());
+          assertEquals(left, deck(Side.LEFT).position(), 0.1);
+          assertEquals(tracks.get(3).id(), deck(Side.RIGHT).track().id());
+          assertEquals(42, deck(Side.RIGHT).position(), 0.1);
+          assertTrue(deck(Side.RIGHT).pfl());
+          assertEquals(0.35, deck(Side.LEFT).volume(), 1e-6);
+          assertEquals(-0.6, mixer.crossfader(), 1e-9);
+          assertTrue(session.auto());
+          assertFalse(deck(Side.LEFT).playing());
+          assertEquals(2, session.queue(Side.LEFT).size());
+          assertEquals(2, session.queue(Side.RIGHT).size());
+          click(app.left, "Lecture");
+          assertTrue(deck(Side.LEFT).playing());
+        });
+  }
+
+  private List<Object> listedTitles() {
+    JTable table = all(app.library, JTable.class).get(0);
+    List<Object> out = new ArrayList<>();
+    for (int r = 0; r < table.getRowCount(); r++) out.add(table.getValueAt(r, 1));
+    return out;
+  }
+
+  @Test
+  public void shuffleReordersTheListAndHolds() throws Exception {
+    edt(
+        () -> {
+          List<Object> alphabetical = listedTitles();
+          assertTrue(orderItem("alpha").isEnabled());
+          JTable table = all(app.library, JTable.class).get(0);
+          table.getRowSorter().toggleSortOrder(1);
+          java.util.Set<List<Object>> seen = new java.util.HashSet<>();
+          for (int i = 0; i < 30; i++) {
+            click(app.library, "Mélanger");
+            assertTrue(table.getRowSorter().getSortKeys().isEmpty());
+            seen.add(listedTitles());
+          }
+          assertTrue("Les clics donnent des ordres différents", seen.size() > 10);
+          assertNotNull(button(app.library, "orderMenu"));
+
+          List<Object> shuffled = listedTitles();
+          table.selectAll();
+          for (int i = 0; i < 90; i++) app.tick();
+          assertEquals("La relecture de la base ne défait rien", shuffled, listedTitles());
+          assertEquals(6, table.getSelectedRowCount());
+
+          click(app.library, "Scinder en deux");
+          assertEquals(
+              List.of(shuffled.get(0), shuffled.get(2), shuffled.get(4)),
+              session.queue(Side.LEFT).stream().map(t -> (Object) t.title()).toList());
+
+          build();
+          assertEquals("L'ordre survit au redémarrage", shuffled, listedTitles());
+          orderItem("alpha").doClick(0);
+          app.tick();
+          assertEquals(alphabetical, listedTitles());
+        });
+  }
+
+  private AbstractButton thumb(Side side, String name) {
+    return all(panel(side), AbstractButton.class).stream()
+        .filter(b -> name.equals(b.getName()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
+  public void thumbsOnADeck() throws Exception {
+    edt(
+        () -> {
+          app.tick();
+          assertFalse("Platine vide", thumb(Side.LEFT, "like").isEnabled());
+          session.load(Side.LEFT, tracks.get(0));
+          session.load(Side.RIGHT, tracks.get(1));
+          app.tick();
+          thumb(Side.LEFT, "like").doClick(0);
+          thumb(Side.RIGHT, "dislike").doClick(0);
+          app.tick();
+          assertTrue(thumb(Side.LEFT, "like").isSelected());
+          assertFalse(thumb(Side.LEFT, "dislike").isSelected());
+          assertTrue(thumb(Side.RIGHT, "dislike").isSelected());
+          JTable table = all(app.library, JTable.class).get(0);
+          assertEquals(1, table.getValueAt(0, 8));
+          assertEquals(-1, table.getValueAt(1, 8));
+
+          thumb(Side.LEFT, "dislike").doClick(0);
+          app.tick();
+          assertFalse("Un seul pouce à la fois", thumb(Side.LEFT, "like").isSelected());
+          assertEquals(-1, table.getValueAt(0, 8));
+          thumb(Side.LEFT, "dislike").doClick(0);
+          app.tick();
+          assertFalse("Recliquer retire l'avis", thumb(Side.LEFT, "dislike").isSelected());
+          assertEquals(0, table.getValueAt(0, 8));
+
+          app.save();
+          build();
+          app.tick();
+          assertTrue("L'avis survit au redémarrage", thumb(Side.RIGHT, "dislike").isSelected());
+        });
+  }
+
+  @Test
+  public void aThumbDoesNotMoveAShuffledList() throws Exception {
+    edt(
+        () -> {
+          click(app.library, "Mélanger");
+          List<Object> shuffled = listedTitles();
+          session.load(Side.LEFT, tracks.get(0));
+          app.tick();
+          thumb(Side.LEFT, "dislike").doClick(0);
+          for (int i = 0; i < 60; i++) app.tick();
+          assertEquals(shuffled, listedTitles());
+        });
+  }
+
+  @Test
+  public void filesDroppedOnTheWindowOrTheListAreTaken() throws Exception {
+    edt(
+        () -> {
+          List<List<Path>> got = new ArrayList<>();
+          javax.swing.JPanel window = new javax.swing.JPanel();
+          JTable table = new JTable();
+          window.add(new javax.swing.JScrollPane(table));
+          FileDrop.install(window, got::add);
+          java.io.File file = tmp.getRoot();
+          var dropped =
+              new java.awt.datatransfer.Transferable() {
+                public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
+                  return new java.awt.datatransfer.DataFlavor[] {
+                    java.awt.datatransfer.DataFlavor.javaFileListFlavor
+                  };
+                }
+
+                public boolean isDataFlavorSupported(java.awt.datatransfer.DataFlavor f) {
+                  return f.equals(java.awt.datatransfer.DataFlavor.javaFileListFlavor);
+                }
+
+                public Object getTransferData(java.awt.datatransfer.DataFlavor f) {
+                  return List.of(file);
+                }
+              };
+          for (javax.swing.JComponent target : List.of(window, table))
+            assertTrue(
+                target
+                    .getTransferHandler()
+                    .importData(new javax.swing.TransferHandler.TransferSupport(target, dropped)));
+          assertEquals(List.of(List.of(file.toPath()), List.of(file.toPath())), got);
+        });
+  }
+
+  @Test
+  public void outputChooserPerDeck() throws Exception {
+    edt(
+        () -> {
+          @SuppressWarnings("unchecked")
+          javax.swing.JComboBox<String> right = all(app.right, javax.swing.JComboBox.class).get(0);
+          right.setSelectedItem("JBL");
+          assertEquals("JBL", deck(Side.RIGHT).route());
+          assertEquals("", deck(Side.LEFT).route());
+          assertEquals("JBL", store.setting("output.RIGHT", ""));
+          build();
+          assertEquals("Le choix survit au redémarrage", "JBL", deck(Side.RIGHT).route());
+        });
+  }
+
+  @Test
+  public void queueButtons() throws Exception {
+    edt(
+        () -> {
+          session.enqueue(Side.LEFT, tracks.subList(0, 3));
+          session.enqueue(Side.RIGHT, tracks.subList(3, 4));
+          app.tick();
+          JList<?> list = all(app.leftQueue, JList.class).get(0);
+          list.setSelectedIndex(2);
+          click(app.leftQueue, "Monter");
+          assertEquals(ids(0, 2, 1), ids(session.queue(Side.LEFT)));
+          click(app.leftQueue, "Descendre");
+          assertEquals(ids(0, 1, 2), ids(session.queue(Side.LEFT)));
+          list.setSelectedIndex(0);
+          click(app.leftQueue, "Retirer");
+          assertEquals(ids(1, 2), ids(session.queue(Side.LEFT)));
+          click(app.leftQueue, "Vider");
+          assertTrue(session.queue(Side.LEFT).isEmpty());
+          assertEquals(ids(3), ids(session.queue(Side.RIGHT)));
+        });
+  }
+
+  @Test
+  public void libraryButtons() throws Exception {
+    edt(
+        () -> {
+          JTable table = all(app.library, JTable.class).get(0);
+          table.setRowSelectionInterval(0, 2);
+          click(app.library, "◀ Gauche");
+          assertEquals(ids(0, 1, 2), ids(session.queue(Side.LEFT)));
+          click(app.library, "Droite ▶");
+          assertEquals(ids(0, 1, 2), ids(session.queue(Side.RIGHT)));
+          session.clear(Side.LEFT);
+          session.clear(Side.RIGHT);
+          click(app.library, "Scinder en deux");
+          assertEquals(ids(0, 2), ids(session.queue(Side.LEFT)));
+          assertEquals(ids(1), ids(session.queue(Side.RIGHT)));
+          click(app.library, "Préécoute");
+          assertTrue(mixer.preview().playing());
+          click(app.library, "Préécoute");
+          assertNull(mixer.preview().track());
+        });
+  }
+
+  @Test
+  public void rightClickMenu() throws Exception {
+    edt(
+        () -> {
+          JTable table = all(app.library, JTable.class).get(0);
+          table.setRowSelectionInterval(4, 4);
+          item("Charger sur la platine droite");
+          assertEquals(tracks.get(4).id(), deck(Side.RIGHT).track().id());
+          assertNull(deck(Side.LEFT).track());
+          item("Charger sur la platine gauche");
+          assertEquals(tracks.get(4).id(), deck(Side.LEFT).track().id());
+          item("Ajouter à la file gauche");
+          assertEquals(ids(4), ids(session.queue(Side.LEFT)));
+          item("Ajouter à la file droite");
+          assertEquals(ids(4), ids(session.queue(Side.RIGHT)));
+          table.setRowSelectionInterval(0, 1);
+          item("Scinder la sélection en deux");
+          assertEquals(ids(4, 0), ids(session.queue(Side.LEFT)));
+          assertEquals(ids(4, 1), ids(session.queue(Side.RIGHT)));
+        });
+  }
+
+  private void item(String text) {
+    button(app.library.menu, text).doClick(0);
+  }
+
+  private List<Long> ids(int... indexes) {
+    List<Long> out = new ArrayList<>();
+    for (int i : indexes) out.add(tracks.get(i).id());
+    return out;
+  }
+
+  private static List<Long> ids(List<Track> list) {
+    return list.stream().map(Track::id).toList();
+  }
+}
