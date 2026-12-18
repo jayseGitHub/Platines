@@ -57,8 +57,17 @@ public final class Jobs {
   private volatile LyricsWorker lyrics;
   private final Deque<Redo> redos = new ConcurrentLinkedDeque<>();
 
+  /** Où en est une relance. Les fractions vont de 0 à 1 ; appelé sur un fil de fond. */
+  public interface Follow {
+    /** Elle attend : le morceau de la bibliothèque en cours en est là. */
+    void waiting(double other);
+
+    /** Elle travaille ; -1 tant que le modèle se charge et que la langue se cherche. */
+    void running(double done);
+  }
+
   /** Une retranscription demandée pour un morceau, dans une langue donnée. */
-  private record Redo(Track track, String language, Consumer<Lyrics> done) {}
+  private record Redo(Track track, String language, Follow follow, Consumer<Lyrics> done) {}
 
   private volatile List<Long> wanted = List.of();
 
@@ -170,8 +179,8 @@ public final class Jobs {
    * un fil de fond ; rien n'est enregistré. Passe avant le reste de la bibliothèque. Renvoie de
    * quoi annuler tant que ça n'a pas commencé.
    */
-  public Runnable redo(Track track, String language, Consumer<Lyrics> done) {
-    Redo redo = new Redo(track, language, done);
+  public Runnable redo(Track track, String language, Follow follow, Consumer<Lyrics> done) {
+    Redo redo = new Redo(track, language, follow, done);
     redos.add(redo);
     // Si la bibliothèque est en cours, la demande passe entre deux morceaux ; sinon ce travail-ci
     // la prend.
@@ -190,7 +199,11 @@ public final class Jobs {
     for (Redo r = redos.poll(); r != null; r = redos.poll()) {
       status.accept(new Progress.Transcribing(1, 1, r.track().title(), -1));
       try {
-        r.done().accept(worker.transcribe(root.resolve(r.track().path()), r.language()));
+        r.follow().running(-1);
+        r.done()
+            .accept(
+                worker.transcribe(
+                    root.resolve(r.track().path()), r.language(), r.follow()::running));
       } catch (IOException e) {
         // Arrêt demandé : on la garde pour le travail suivant. Sinon c'est un échec.
         if (worker.isClosed()) redos.addFirst(r);
@@ -250,7 +263,8 @@ public final class Jobs {
           store,
           t -> {
             redoWith(worker);
-            return worker.transcribe(root.resolve(t.path()), "");
+            return worker.transcribe(
+                root.resolve(t.path()), "", done -> redos.forEach(r -> r.follow().waiting(done)));
           },
           () -> wanted,
           status,

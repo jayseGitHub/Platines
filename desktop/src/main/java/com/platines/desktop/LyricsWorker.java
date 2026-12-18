@@ -15,12 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.DoubleConsumer;
 
 /**
  * faster-whisper dans un processus Python qui garde son modèle chargé d'un morceau à l'autre. Il
  * reçoit par ligne une langue (vide : détectée) et un chemin, et répond des lignes {@code S début
- * fin texte}, puis {@code OK}, ou {@code ERR message}. Python et ses paquets sont installés à part,
- * dans {@link #home()}.
+ * fin texte}, puis {@code OK}, ou {@code ERR message}, avec en route des lignes {@code P fraction}.
+ * Python et ses paquets sont installés à part, dans {@link #home()}.
  */
 public final class LyricsWorker implements AutoCloseable {
   private static final Set<Process> running = ConcurrentHashMap.newKeySet();
@@ -51,12 +52,12 @@ public final class LyricsWorker implements AutoCloseable {
   }
 
   /** Les paroles du morceau ; {@link Lyrics#FAILED} s'il ne se laisse pas transcrire. */
-  Lyrics transcribe(Path file, String language) throws IOException {
+  Lyrics transcribe(Path file, String language, DoubleConsumer progress) throws IOException {
     start();
     try {
       requests.write(language + "\t" + file + "\n");
       requests.flush();
-      return read(answers);
+      return read(answers, progress);
     } catch (IOException e) {
       if (isClosed()) throw e;
       // Mort sur ce morceau (mémoire, fichier tordu) : on le marque, le suivant repart à neuf.
@@ -65,11 +66,15 @@ public final class LyricsWorker implements AutoCloseable {
     }
   }
 
-  static Lyrics read(BufferedReader in) throws IOException {
+  static Lyrics read(BufferedReader in, DoubleConsumer progress) throws IOException {
     List<Lyrics.Line> lines = new ArrayList<>();
     for (String row = in.readLine(); row != null; row = in.readLine()) {
       if (row.equals("OK")) return new Lyrics(false, List.copyOf(lines));
       if (row.startsWith("ERR")) return Lyrics.FAILED;
+      if (row.startsWith("P\t")) {
+        progress.accept(Double.parseDouble(row.substring(2)));
+        continue;
+      }
       String[] part = row.split("\t", 4);
       if (part.length == 4 && part[0].equals("S"))
         lines.add(

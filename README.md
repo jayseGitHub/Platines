@@ -120,6 +120,9 @@ Clic droit sur un morceau de la liste : **Paroles…**.
 - Des paroles corrigées à la main ou masquées ne sont plus effacées ni retranscrites, même si le
   fichier change.
 
+Pendant un **Refaire**, une barre montre l'avancement. Il monte par tranches d'environ 30 s de
+morceau, après quelques secondes de préparation.
+
 ## Quatre pistes
 
 Menu ≡ → **Quatre pistes…** ouvre un jeu de rythme dans sa propre fenêtre (à poser sur un second

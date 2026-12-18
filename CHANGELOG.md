@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0 — 2026-12-18
+
+- Paroles : « Refaire » montre son avancement (pourcentage, temps restant estimé, ou l'attente
+  quand l'analyse de la bibliothèque termine un autre morceau)
+
 ## 0.15.0 — 2026-12-18
 
 - Quatre pistes : notes à maintenir, meilleur score gardé par morceau et par niveau, flammes quand

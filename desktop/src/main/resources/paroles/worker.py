@@ -1,7 +1,8 @@
 """Transcripteur de paroles de Platines (faster-whisper, CPU).
 
 Lit par ligne « langue<tab>chemin » sur l'entrée (langue vide = détectée) ; répond des lignes « S<tab>début<tab>fin<tab>texte »
-puis « OK », ou « ERR<tab>message ». Platines recopie ce fichier à côté du venv et l'y lance.
+puis « OK », ou « ERR<tab>message ». Pendant le travail, des lignes « P<tab>fraction » disent où il en est.
+Platines recopie ce fichier à côté du venv et l'y lance.
 """
 
 import ctypes
@@ -67,6 +68,15 @@ def lines(segments):
             yield words
 
 
+def followed(segments, duration):
+    """Passe les segments en disant, au fil de l'eau, quelle part du morceau est faite."""
+    print("P\t0.000", flush=True)
+    for segment in segments:
+        if duration > 0:
+            print(f"P\t{min(1.0, segment.end / duration):.3f}", flush=True)
+        yield segment
+
+
 def main():
     lower_priority()
     model = load()
@@ -75,7 +85,7 @@ def main():
         try:
             # Sans le filtre de voix, qui efface le chant. Sans langue imposée, elle est
             # détectée une fois, au début du morceau.
-            segments, _ = model.transcribe(
+            segments, info = model.transcribe(
                 decode(path), vad_filter=False, condition_on_previous_text=False,
                 word_timestamps=True, beam_size=5,
                 language=language or None,
@@ -83,7 +93,7 @@ def main():
             out = [
                 f"S\t{w[0].start:.2f}\t{w[-1].end:.2f}\t"
                 + " ".join("".join(x.word for x in w).split())
-                for w in lines(segments)
+                for w in lines(followed(segments, info.duration))
             ]
             print("\n".join(out + ["OK"]), flush=True)
         except Exception as error:

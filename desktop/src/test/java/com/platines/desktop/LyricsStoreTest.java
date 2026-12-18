@@ -41,10 +41,15 @@ public class LyricsStoreTest {
   public void readsOneAnswerAtATime() throws IOException {
     var answers =
         new BufferedReader(
-            new StringReader("S\t1.00\t2.50\tun mot\nOK\nERR\tillisible\nS\t0\t1\tcoupé\n"));
-    assertEquals(List.of(new Lyrics.Line(1, 2.5, "un mot")), LyricsWorker.read(answers).lines());
-    assertEquals(Lyrics.FAILED, LyricsWorker.read(answers));
-    assertThrows(IOException.class, () -> LyricsWorker.read(answers));
+            new StringReader(
+                "P\t0.000\nP\t0.500\nS\t1.00\t2.50\tun mot\nOK\nERR\tillisible\nS\t0\t1\tcoupé\n"));
+    List<Double> progress = new java.util.ArrayList<>();
+    assertEquals(
+        List.of(new Lyrics.Line(1, 2.5, "un mot")),
+        LyricsWorker.read(answers, progress::add).lines());
+    assertEquals(List.of(0.0, 0.5), progress);
+    assertEquals(Lyrics.FAILED, LyricsWorker.read(answers, progress::add));
+    assertThrows(IOException.class, () -> LyricsWorker.read(answers, progress::add));
   }
 
   @Test

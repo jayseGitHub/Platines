@@ -83,7 +83,7 @@ public class LyricsEditorTest {
                     before,
                     mixer,
                     session,
-                    (language, done) -> {
+                    (language, follow, done) -> {
                       asked.add(language);
                       return () -> {};
                     },
@@ -114,7 +114,21 @@ public class LyricsEditorTest {
 
             button(editor, "redo", 0).doClick();
             assertEquals(List.of("fr"), asked);
+            javax.swing.JProgressBar bar = all(editor, javax.swing.JProgressBar.class).get(0);
+            assertTrue(bar.isVisible());
+            editor.waiting(0.6);
+            assertEquals("En attente : l'analyse finit un autre morceau (60 %)", bar.getString());
+            editor.running(-1);
+            assertTrue(bar.isIndeterminate());
+            editor.running(0.1);
+            assertEquals("Transcription : 10 %", bar.getString());
+            editor.waiting(0.9);
+            assertEquals(
+                "Une fois lancée, plus d'attente", "Transcription : 10 %", bar.getString());
+            editor.running(0.5);
+            assertEquals(500, bar.getValue());
             editor.transcribed(new Lyrics(false, List.of(new Lyrics.Line(1, 2, "toute neuve"))));
+            assertFalse(bar.isVisible());
             assertEquals(List.of("toute neuve"), texts(editor));
             button(editor, "save", 0).doClick();
             assertFalse("une relance n'est pas une correction", saved.get(1).edited());

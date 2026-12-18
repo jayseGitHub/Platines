@@ -6,6 +6,7 @@ import com.platines.core.Mixer;
 import com.platines.core.Session;
 import com.platines.core.Side;
 import com.platines.core.Track;
+import com.platines.desktop.Jobs;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -15,7 +16,6 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -25,6 +25,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -37,6 +38,11 @@ import javax.swing.event.DocumentListener;
  */
 final class LyricsEditor extends JPanel {
   private static final String[] LANGUAGES = {"fr", "en", ""};
+
+  /** Lance une retranscription et rend de quoi l'annuler tant qu'elle n'a pas commencé. */
+  interface Transcriber {
+    Runnable start(String language, Jobs.Follow follow, Consumer<Lyrics> done);
+  }
 
   private final class Row extends JPanel {
     final double start, end;
@@ -115,7 +121,10 @@ final class LyricsEditor extends JPanel {
   private final JButton save = button("save");
   private final JCheckBox hidden = new JCheckBox(Texts.t("lyrics.hide"));
   private final JLabel status = new JLabel();
-  private final BiFunction<String, Consumer<Lyrics>, Runnable> transcribe;
+  private final Transcriber transcribe;
+  private final JProgressBar progress = new JProgressBar(0, 1000);
+  // Début de la transcription proprement dite, pour estimer ce qui reste.
+  private long startedAt;
   private Runnable cancelRedo = () -> {};
   private Row selected;
   private boolean edited, dirty, filling, closed;
@@ -131,7 +140,7 @@ final class LyricsEditor extends JPanel {
       Lyrics current,
       Mixer mixer,
       Session session,
-      BiFunction<String, Consumer<Lyrics>, Runnable> transcribe,
+      Transcriber transcribe,
       Consumer<Lyrics> onSave,
       Runnable onClose) {
     super(new BorderLayout(0, 8));
@@ -158,6 +167,10 @@ final class LyricsEditor extends JPanel {
     JPanel top = new JPanel(new BorderLayout());
     top.add(listen, BorderLayout.WEST);
     top.add(again, BorderLayout.EAST);
+    progress.setName("progress");
+    progress.setStringPainted(true);
+    progress.setVisible(false);
+    top.add(progress, BorderLayout.SOUTH);
     add(top, BorderLayout.NORTH);
 
     list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
@@ -291,16 +304,69 @@ final class LyricsEditor extends JPanel {
   private void redo() {
     redo.setEnabled(false);
     status.setText(Texts.t("lyrics.state.running"));
+    startedAt = 0;
+    show(Texts.t("lyrics.progress.queued"), -1);
+    progress.setVisible(true);
+    revalidate();
     cancelRedo =
-        transcribe.apply(
+        transcribe.start(
             LANGUAGES[language.getSelectedIndex()],
+            new Jobs.Follow() {
+              @Override
+              public void waiting(double other) {
+                SwingUtilities.invokeLater(() -> LyricsEditor.this.waiting(other));
+              }
+
+              @Override
+              public void running(double done) {
+                SwingUtilities.invokeLater(() -> LyricsEditor.this.running(done));
+              }
+            },
             found -> SwingUtilities.invokeLater(() -> transcribed(found)));
+  }
+
+  /** Un autre morceau passe d'abord. */
+  void waiting(double other) {
+    if (startedAt == 0) show(Texts.t("lyrics.progress.waiting", percent(other)), other);
+  }
+
+  /** La relance travaille ; {@code done} négatif : pas encore de mesure. */
+  void running(double done) {
+    if (done < 0) {
+      show(Texts.t("lyrics.progress.preparing"), -1);
+      return;
+    }
+    if (startedAt == 0) startedAt = System.nanoTime();
+    String text = Texts.t("lyrics.progress.running", percent(done));
+    // Une estimation trop tôt serait fantaisiste.
+    if (done > 0.15 && done < 1) {
+      double left = (System.nanoTime() - startedAt) / 1e9 * (1 - done) / done;
+      if (left >= 1) text += " · " + Texts.t("lyrics.progress.left", clockLeft(left));
+    }
+    show(text, done);
+  }
+
+  private void show(String text, double done) {
+    progress.setIndeterminate(done < 0);
+    progress.setValue((int) Math.round(Math.max(0, done) * 1000));
+    progress.setString(text);
+  }
+
+  private static int percent(double done) {
+    return (int) Math.round(done * 100);
+  }
+
+  private static String clockLeft(double seconds) {
+    return DeckPanel.clock(Math.ceil(seconds));
   }
 
   /** Le résultat d'une relance : à relire, puis à enregistrer ou abandonner. */
   void transcribed(Lyrics found) {
     if (closed) return;
     redo.setEnabled(true);
+    progress.setVisible(false);
+    progress.setIndeterminate(false);
+    revalidate();
     if (found.failed()) {
       status.setText(Texts.t("lyrics.state.failed"));
       return;

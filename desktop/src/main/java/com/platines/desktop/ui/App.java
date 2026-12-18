@@ -565,7 +565,9 @@ public final class App {
         store.lyrics(t.id()),
         mixer,
         session,
-        LyricsWorker.available() ? (language, done) -> jobs.redo(t, language, done) : null,
+        LyricsWorker.available()
+            ? (language, follow, done) -> jobs.redo(t, language, follow, done)
+            : null,
         lyrics -> {
           store.saveLyrics(t.id(), lyrics);
           left.lyricsChanged();
