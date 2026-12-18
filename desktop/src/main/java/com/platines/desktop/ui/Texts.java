@@ -63,6 +63,14 @@ public final class Texts {
     return html(title(id), info);
   }
 
+  /** Ajoute au bas d'une infobulle la touche qui fait la même chose. */
+  static String keyed(String tip, String key) {
+    if (key.isEmpty()) return tip;
+    return tip.replace(
+        "</html>",
+        "<br><span style='color:#9a9a9a'>" + esc(t("tip.shortcut", key)) + "</span></html>");
+  }
+
   static String title(String id) {
     return t("tip." + id + ".title");
   }
@@ -86,6 +94,17 @@ public final class Texts {
       case Progress.Analysing p -> t("progress.analysing", p.current(), p.total(), p.title());
       case Progress.AnalysisStopped p -> t("progress.analysisStopped", p.done(), p.total());
       case Progress.AnalysisDone p -> t("progress.analysisDone", p.done());
+      case Progress.Transcribing p ->
+          p.hoursLeft() < 0
+              ? t("progress.lyrics", p.current(), p.total(), p.title())
+              : t(
+                  "progress.lyricsLeft",
+                  p.current(),
+                  p.total(),
+                  p.title(),
+                  (int) Math.ceil(p.hoursLeft()));
+      case Progress.LyricsStopped p -> t("progress.lyricsStopped", p.done(), p.total());
+      case Progress.LyricsDone p -> t("progress.lyricsDone", p.done());
       case Progress.Failed p -> t("progress.failed", describe(p.error()));
     };
   }

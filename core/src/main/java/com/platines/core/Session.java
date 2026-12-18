@@ -62,16 +62,31 @@ public final class Session {
   /** Avis sur le morceau de la platine : 1, -1, ou 0 (sans avis ou platine vide). */
   public int thumbs(Side side) {
     Track t = mixer.deck(side).track();
-    return t == null ? 0 : thumbs.getOrDefault(t.id(), t.thumbs());
+    return t == null ? 0 : thumbs(t);
   }
 
   /** Appui sur un pouce (1 ou -1). Réappuyer sur le même retire l'avis. */
   public void vote(Side side, int thumb) {
     Track t = mixer.deck(side).track();
-    if (t == null) return;
-    int now = thumbs(side) == thumb ? 0 : thumb;
-    store.setThumbs(t.id(), now);
-    thumbs.put(t.id(), now);
+    if (t != null) vote(List.of(t), thumb);
+  }
+
+  /** Avis connu sur un morceau : celui donné pendant cette session, sinon celui de la base. */
+  public int thumbs(Track t) {
+    return thumbs.getOrDefault(t.id(), t.thumbs());
+  }
+
+  /**
+   * Pouce sur plusieurs morceaux à la fois (la sélection de la liste). Si tous l'ont déjà, on le
+   * retire ; sinon tous le prennent.
+   */
+  public void vote(List<Track> tracks, int thumb) {
+    if (tracks.isEmpty()) return;
+    int now = tracks.stream().allMatch(t -> thumbs(t) == thumb) ? 0 : thumb;
+    for (Track t : tracks) {
+      store.setThumbs(t.id(), now);
+      thumbs.put(t.id(), now);
+    }
   }
 
   /**
@@ -209,6 +224,25 @@ public final class Session {
     fadingTo = null;
     mixer.setCrossfader(x);
     for (Side s : Side.values()) if (audible(s)) held = false;
+  }
+
+  /**
+   * La platine « en cours », celle que vise un raccourci sans côté (la barre d'espace) : celle qui
+   * joue ; si les deux jouent, celle qu'on entend le plus ; si aucune ne joue, celle du côté du
+   * crossfader (la gauche au milieu), ou l'autre si la première est vide.
+   */
+  public Side currentSide() {
+    Deck l = mixer.deck(Side.LEFT), r = mixer.deck(Side.RIGHT);
+    if (l.playing() != r.playing()) return l.playing() ? Side.LEFT : Side.RIGHT;
+    if (l.playing()) {
+      double left = l.volume() * Mixer.fadeGain(mixer.crossfader(), Side.LEFT);
+      double right = r.volume() * Mixer.fadeGain(mixer.crossfader(), Side.RIGHT);
+      return left >= right ? Side.LEFT : Side.RIGHT;
+    }
+    Side favoured = mixer.crossfader() > 0 ? Side.RIGHT : Side.LEFT;
+    if (mixer.deck(favoured).track() == null && mixer.deck(favoured.other()).track() != null)
+      return favoured.other();
+    return favoured;
   }
 
   /** La platine joue et le crossfader la laisse passer. */

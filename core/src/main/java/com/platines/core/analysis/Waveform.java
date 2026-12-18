@@ -6,22 +6,39 @@ package com.platines.core.analysis;
  * échantillons mono, peu importe d'où ils viennent.
  */
 public final class Waveform {
-  public static final int BINS = 1600;
+  /** Tranches par seconde : assez fin pour la vue zoomée, la vue d'ensemble en regroupe. */
+  public static final int PER_SECOND = 50;
 
   /** Octets par tranche : crête totale, médiums, aigus. */
   public static final int BANDS = 3;
 
-  public static final int SIZE = BINS * BANDS;
-
   private static final double BASS_HZ = 250, TREBLE_HZ = 2500;
 
-  private final byte[] peaks = new byte[SIZE];
+  private final byte[] peaks;
+  private final int bins;
   private final long perBin;
   private final HighPass aboveBass, treble;
   private long sample;
 
+  /** Nombre de tranches d'un morceau de cette durée. */
+  public static int bins(double durationSeconds) {
+    return Math.max(1, (int) Math.ceil(durationSeconds * PER_SECOND));
+  }
+
+  /** Taille en octets de la forme d'onde d'un morceau de cette durée. */
+  public static int size(double durationSeconds) {
+    return bins(durationSeconds) * BANDS;
+  }
+
   public Waveform(int rate, double durationSeconds) {
-    perBin = Math.max(1, Math.round(durationSeconds * rate / BINS));
+    this(rate, durationSeconds, bins(durationSeconds));
+  }
+
+  /** Avec {@code bins} tranches, pour les essais. */
+  public Waveform(int rate, double durationSeconds, int bins) {
+    this.bins = bins;
+    peaks = new byte[bins * BANDS];
+    perBin = Math.max(1, Math.round(durationSeconds * rate / bins));
     aboveBass = new HighPass(BASS_HZ, rate);
     treble = new HighPass(TREBLE_HZ, rate);
   }
@@ -30,7 +47,7 @@ public final class Waveform {
    * @param x échantillon mono entre -1 et 1
    */
   public void feed(float x) {
-    int at = (int) Math.min(BINS - 1, sample / perBin) * BANDS;
+    int at = (int) Math.min(bins - 1, sample / perBin) * BANDS;
     peak(at, x);
     peak(at + 1, aboveBass.filter(x));
     peak(at + 2, treble.filter(x));

@@ -35,7 +35,12 @@ final class Pictos implements Icon {
     SPLIT,
     SHUFFLE,
     SORT,
-    CARET
+    CARET,
+    HISTORY,
+    UP,
+    DOWN,
+    REMOVE,
+    CLEAR
   }
 
   private final Kind kind;
@@ -116,6 +121,42 @@ final class Pictos implements Icon {
         g.fill(triangle(13.8, 15, 22.2, 15, 18, 21.5));
       }
       case CARET -> g.fill(triangle(6, 9, 18, 9, 12, 16));
+      case HISTORY -> {
+        // Une horloge qu'on remonte : arc ouvert en haut à gauche, flèche au bout, deux aiguilles.
+        g.draw(new Arc2D.Double(4, 4, 17, 17, 135, 270, Arc2D.OPEN));
+        g.fill(triangle(1.2, 5.2, 8.6, 4.4, 4.4, 11.4));
+        g.draw(new java.awt.geom.Line2D.Double(12.5, 8, 12.5, 12.5));
+        g.draw(new java.awt.geom.Line2D.Double(12.5, 12.5, 16, 14.5));
+      }
+      case UP -> {
+        g.draw(new java.awt.geom.Line2D.Double(12, 20, 12, 9));
+        g.fill(triangle(5.5, 11, 18.5, 11, 12, 3.5));
+      }
+      case DOWN -> {
+        g.draw(new java.awt.geom.Line2D.Double(12, 4, 12, 15));
+        g.fill(triangle(5.5, 13, 18.5, 13, 12, 20.5));
+      }
+      case REMOVE -> {
+        g.draw(new java.awt.geom.Line2D.Double(6, 6, 18, 18));
+        g.draw(new java.awt.geom.Line2D.Double(18, 6, 6, 18));
+      }
+      case CLEAR -> {
+        g.draw(new java.awt.geom.Line2D.Double(4, 6.5, 20, 6.5));
+        Path2D lid = new Path2D.Double();
+        lid.moveTo(9, 6.5);
+        lid.lineTo(9, 3.5);
+        lid.lineTo(15, 3.5);
+        lid.lineTo(15, 6.5);
+        g.draw(lid);
+        Path2D bin = new Path2D.Double();
+        bin.moveTo(6, 6.5);
+        bin.lineTo(7, 20.5);
+        bin.lineTo(17, 20.5);
+        bin.lineTo(18, 6.5);
+        g.draw(bin);
+        g.draw(new java.awt.geom.Line2D.Double(10.2, 10.5, 10.2, 16.5));
+        g.draw(new java.awt.geom.Line2D.Double(13.8, 10.5, 13.8, 16.5));
+      }
     }
     g.dispose();
   }

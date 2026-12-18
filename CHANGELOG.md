@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.11.1 — 2026-12-18
+
+- Paroles : la langue est détectée une seule fois par morceau (au lieu de chaque passage), ce qui
+  est aussi plus rapide ; l'essai Demucs est retiré
+
+## 0.11.0 — 2026-12-18
+
+- Paroles : **Analyser** transcrit aussi les morceaux (faster-whisper, en local, à installer à
+  part), ceux des platines et des files d'abord ; la ligne chantée et la suivante s'affichent en
+  bas de l'onde de chaque platine
+- La langue est détectée à chaque passage (revu en 0.11.1)
+
+## 0.10.0 — 2026-12-17
+
+- Historique d'écoute : plus d'entrée dans le menu ≡, un bouton picto (horloge) au bout de la barre
+  au-dessus de la liste bascule entre l'historique et la liste normale ; mêmes colonnes et même
+  barre (recherche, files, préécoute), la date et le type d'écoute sont dans l'infobulle d'une
+  ligne ; l'ordre mélangé/alphabétique est grisé pendant l'historique
+- Boutons sous les files gauche et droite : quatre pictos (monter, descendre, retirer, vider) sur
+  une ligne
+
+## 0.9.1 — 2026-12-17
+
+- Historique d'écoute sans limite : chargé par pages de 500 écoutes, la suivante vient en
+  descendant dans la liste ; chercher ou trier charge tout le reste
+
+## 0.9.0 — 2026-12-17
+
+- Clic droit sur un titre de la liste : **Pouce en haut** et **Pouce en bas** (sur toute la
+  sélection ; coché quand elle l'a déjà, recliquer retire l'avis)
+- Menu ≡ → **Historique d'écoute** : la zone centrale montre toutes les écoutes, Mixxx comprises, la
+  plus récente en haut (date, titre, en entier / lancé seul / Mixxx, avis), avec recherche
+- Clic droit dans l'historique : charger à gauche ou à droite, mettre en file, pouces, montrer dans
+  la bibliothèque ; le bouton « ← Bibliothèque » ou le menu ramène la liste
+
+## 0.8.1 — 2026-12-17
+
+- ↑ et ↓ restent à la liste des morceaux (plus de raccourci pour recentrer le crossfader : double-clic)
+
+## 0.8.0 — 2026-12-17
+
+- Raccourcis clavier, une main par platine : A Z E R Q S X à gauche (lecture, début, suivant,
+  éjecter, casque, pouce en haut, pouce en bas), L M P O K J N à droite
+- Barre d'espace : lecture ou pause de la platine en cours (celle qui joue ; si les deux jouent, la
+  plus audible ; si aucune, celle du côté du crossfader)
+- ← → déplacent le crossfader (Maj : grands pas) ; D = Auto DJ, F = fondu, + et - =
+  zoom de l'onde
+- Les touches sont indiquées dans les infobulles et listées dans le menu ≡ → Raccourcis clavier ;
+  elles ne font rien pendant qu'on écrit dans un champ ou qu'un menu est ouvert
+
+## 0.7.0 — 2026-12-17
+
+- Forme d'onde en deux étages : en haut l'onde zoomée qui défile sous une tête de lecture fixe
+  (au tiers), avec une ligne par seconde ; en bas le morceau entier, cliquable pour avancer ou
+  reculer
+- Glisser sur l'onde zoomée déplace la lecture, la molette règle le zoom (4 à 40 s, 12 s au départ,
+  le même pour les deux platines)
+- Formes d'onde dix fois plus fines (50 tranches par seconde) : recalculées au premier chargement
+  de chaque morceau, la base grossit d'environ 25 Ko par morceau analysé
+
 ## 0.6.0 — 2026-12-17
 
 - Pictos à la place des textes sous les platines et au-dessus de la liste (lecture/pause, début,

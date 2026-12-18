@@ -12,6 +12,7 @@ import com.platines.core.Track;
 import com.platines.desktop.AudioEngine;
 import com.platines.desktop.Ffmpeg;
 import com.platines.desktop.Jobs;
+import com.platines.desktop.LyricsWorker;
 import com.platines.desktop.MixxxImport;
 import com.platines.desktop.SqliteStore;
 import java.awt.BorderLayout;
@@ -67,6 +68,7 @@ public final class App {
   MixerPanel mixerPanel;
   QueuePanel leftQueue, rightQueue;
   LibraryPanel library;
+  HistoryPanel history;
   private final List<String> devices;
   private Progress lastProgress;
   // Dernière place de la fenêtre quand elle n'était ni agrandie ni réduite.
@@ -100,14 +102,70 @@ public final class App {
             () -> SwingUtilities.invokeLater(this::reload));
 
     build();
+    Runnable unplug = shortcuts.install(frame);
     frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
     frame.addWindowListener(
         new WindowAdapter() {
           @Override
           public void windowClosed(WindowEvent e) {
+            unplug.run();
             shutdown();
           }
         });
+  }
+
+  /** Ce que font les touches : les panneaux sont refaits au changement de langue, on les relit. */
+  final Shortcuts shortcuts =
+      new Shortcuts(
+          new Shortcuts.Target() {
+            public void deck(Side side, String id) {
+              (side == Side.LEFT ? left : right).press(id);
+            }
+
+            public void playCurrent() {
+              (session.currentSide() == Side.LEFT ? left : right).press("play");
+            }
+
+            public void auto() {
+              mixerPanel.toggleAuto();
+            }
+
+            public void fade() {
+              mixerPanel.fadeNow();
+            }
+
+            public void nudge(double delta) {
+              mixerPanel.nudge(delta);
+            }
+
+            public void zoom(double factor) {
+              WaveView.setSpan(WaveView.span() * factor);
+            }
+          });
+
+  private void votesChanged() {
+    library.setTracks(store.tracks());
+    library.refreshHistory();
+  }
+
+  private void showShortcuts() {
+    StringBuilder h =
+        new StringBuilder("<html><table cellpadding='2'><tr><td></td><td><b>")
+            .append(Texts.t("mixer.left"))
+            .append("</b></td><td><b>")
+            .append(Texts.t("mixer.right"))
+            .append("</b></td></tr>");
+    for (String a : Shortcuts.DECK_ACTIONS)
+      h.append("<tr><td>")
+          .append(Texts.title(a))
+          .append("</td><td>")
+          .append(Shortcuts.key(Side.LEFT, a))
+          .append("</td><td>")
+          .append(Shortcuts.key(Side.RIGHT, a))
+          .append("</td></tr>");
+    h.append("</table><br>").append(Texts.t("shortcuts.global")).append("</html>");
+    JOptionPane.showMessageDialog(
+        frame, h.toString(), Texts.t("menu.shortcuts"), JOptionPane.PLAIN_MESSAGE);
   }
 
   private void show(Progress progress) {
@@ -138,7 +196,7 @@ public final class App {
             background,
             devices,
             device -> outputChosen(Side.LEFT, device),
-            () -> library.setTracks(store.tracks()));
+            this::votesChanged);
     right =
         new DeckPanel(
             Side.RIGHT,
@@ -149,11 +207,12 @@ public final class App {
             background,
             devices,
             device -> outputChosen(Side.RIGHT, device),
-            () -> library.setTracks(store.tracks()));
+            this::votesChanged);
     mixerPanel = new MixerPanel(mixer, session);
     leftQueue = new QueuePanel(Side.LEFT, session);
     rightQueue = new QueuePanel(Side.RIGHT, session);
     library = new LibraryPanel(mixer, session, store);
+    history = library.history;
 
     JPanel content = new JPanel(new BorderLayout());
     content.add(toolbar(), BorderLayout.NORTH);
@@ -249,6 +308,11 @@ public final class App {
     menu.add(analyse);
     menu.addSeparator();
     menu.add(outputs);
+
+    JMenuItem keys = new JMenuItem(Texts.t("menu.shortcuts"));
+    keys.setToolTipText(Texts.tip("shortcuts"));
+    keys.addActionListener(e -> showShortcuts());
+    menu.add(keys);
     menu.add(languages);
     JButton burger = new JButton(new BurgerIcon());
     burger.setFocusable(false);
@@ -375,10 +439,13 @@ public final class App {
     List<Track> tracks = store.tracks();
     library.setTracks(tracks);
     session.reload();
-    long todo = tracks.stream().filter(t -> t.analysis().isEmpty()).count();
-    analyse.setText(
-        jobs.analysing() ? Texts.t("menu.stopAnalysis") : Texts.t("menu.analyse", todo));
-    analyse.setEnabled(todo > 0 || jobs.analysing());
+    java.util.Set<Long> heard = LyricsWorker.available() ? store.lyricsDone() : null;
+    long todo =
+        tracks.stream()
+            .filter(t -> t.analysis().isEmpty() || (heard != null && !heard.contains(t.id())))
+            .count();
+    analyse.setText(jobs.running() ? Texts.t("menu.stopAnalysis") : Texts.t("menu.analyse", todo));
+    analyse.setEnabled(todo > 0 || jobs.running());
   }
 
   void tick() {
@@ -394,9 +461,23 @@ public final class App {
     // Les compteurs d'écoute changent rarement : une relecture par seconde suffit.
     if (++ticks % 30 == 0) {
       library.setTracks(store.tracks());
+      library.refreshHistory();
+      left.reloadLyrics();
+      right.reloadLyrics();
+      jobs.want(wantedLyrics());
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();
     }
+  }
+
+  private List<Long> wantedLyrics() {
+    List<Long> ids = new java.util.ArrayList<>();
+    for (Side side : Side.values()) {
+      Track t = mixer.deck(side).track();
+      if (t != null) ids.add(t.id());
+    }
+    for (Side side : Side.values()) session.queue(side).forEach(t -> ids.add(t.id()));
+    return ids;
   }
 
   /** Tout ce qu'on doit retrouver au prochain lancement. */
@@ -483,6 +564,7 @@ public final class App {
             app.session.load(Side.LEFT, tracks.get(0));
             app.session.load(Side.RIGHT, tracks.get(1));
           }
+          if (Boolean.getBoolean("platines.history")) app.library.showHistory(true);
           app.tick();
         });
     Thread.sleep(6000); // le temps de calculer les deux formes d'onde

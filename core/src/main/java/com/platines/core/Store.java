@@ -1,6 +1,7 @@
 package com.platines.core;
 
 import java.util.List;
+import java.util.Set;
 
 /** Persistance. JDBC sur PC, android.database sur Android ; le schéma est {@code schema.sql}. */
 public interface Store {
@@ -9,6 +10,12 @@ public interface Store {
   List<Long> queue(Side side);
 
   void saveQueue(Side side, List<Long> ids);
+
+  /**
+   * Les écoutes passées (Platines et Mixxx), la plus récente d'abord, par pages : {@code limit}
+   * écoutes à partir de la {@code offset}-ième.
+   */
+  List<HistoryEntry> history(int limit, int offset);
 
   /** Enregistre un lancement et renvoie son identifiant. */
   long playStarted(long trackId);
@@ -23,6 +30,14 @@ public interface Store {
   byte[] wave(long id);
 
   void saveWave(long id, byte[] wave);
+
+  /** Paroles d'un morceau, ou null si elles n'ont pas encore été cherchées. */
+  Lyrics lyrics(long trackId);
+
+  void saveLyrics(long trackId, Lyrics lyrics);
+
+  /** Les morceaux dont les paroles ont déjà été cherchées. */
+  Set<Long> lyricsDone();
 
   /** Avis sur un morceau : 1 pouce en haut, -1 pouce en bas, 0 sans avis. */
   void setThumbs(long trackId, int thumbs);

@@ -38,6 +38,7 @@ public final class Main {
         case "--bench" -> bench = Integer.parseInt(args[++i]);
         case "--shot" -> shot = new File(args[++i]);
         case "--lang" -> System.setProperty("platines.lang", args[++i]);
+        case "--history" -> System.setProperty("platines.history", "true");
         case "--size" -> System.setProperty("platines.size", args[++i]);
         default -> throw new IllegalArgumentException("Option inconnue : " + args[i]);
       }

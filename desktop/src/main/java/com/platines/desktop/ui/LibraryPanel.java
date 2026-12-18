@@ -60,13 +60,29 @@ final class LibraryPanel extends JPanel {
   // L'ordre est figé au clic : donner un pouce ne doit pas faire bouger la liste.
   private final Map<Long, Integer> rank = new HashMap<>();
   private final JToggleButton listen = IconButtons.toggle(Pictos.Kind.PREVIEW, "preview");
+  private final JToggleButton historyToggle = IconButtons.toggle(Pictos.Kind.HISTORY, "history");
+  private JButton orderChoiceButton;
+  private final java.awt.CardLayout views = new java.awt.CardLayout();
+  private final JPanel center = new JPanel(views);
+  final HistoryPanel history;
+  private boolean showsHistory;
   private final Mixer mixer;
+  private final Session session;
   final JPopupMenu menu = new JPopupMenu();
 
   LibraryPanel(Mixer mixer, Session session, Store store) {
     super(new BorderLayout(0, 4));
     this.mixer = mixer;
+    this.session = session;
     this.store = store;
+    history =
+        new HistoryPanel(
+            session,
+            store,
+            track -> {
+              showHistory(false);
+              reveal(track);
+            });
     readOrder();
     setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
     table.setRowSorter(sorter);
@@ -85,21 +101,7 @@ final class LibraryPanel extends JPanel {
                 setText(DeckPanel.clock((Double) v));
               }
             });
-    table
-        .getColumnModel()
-        .getColumn(8)
-        .setCellRenderer(
-            new DefaultTableCellRenderer() {
-              private final ThumbIcon up = new ThumbIcon(true, 15), down = new ThumbIcon(false, 15);
-
-              @Override
-              protected void setValue(Object v) {
-                int thumb = (Integer) v;
-                setHorizontalAlignment(CENTER);
-                setIcon(thumb > 0 ? up : thumb < 0 ? down : null);
-                setText("");
-              }
-            });
+    table.getColumnModel().getColumn(8).setCellRenderer(thumbRenderer());
 
     search.putClientProperty("JTextField.placeholderText", Texts.t("library.search"));
     search
@@ -133,6 +135,7 @@ final class LibraryPanel extends JPanel {
         icon(rank.isEmpty() ? Pictos.Kind.SORT : Pictos.Kind.SHUFFLE, "order", () -> reorder(true));
     JButton orderChoice = IconButtons.plain(Pictos.Kind.CARET, "orderMenu");
     orderChoice.setMargin(new java.awt.Insets(2, 3, 2, 3));
+    orderChoiceButton = orderChoice;
     JRadioButtonMenuItem shuffled = orderItem("shuffle", Pictos.Kind.SHUFFLE, true);
     JRadioButtonMenuItem alphabetical = orderItem("alpha", Pictos.Kind.SORT, false);
     ButtonGroup oneOrder = new ButtonGroup();
@@ -150,8 +153,14 @@ final class LibraryPanel extends JPanel {
     order.add(orderMain);
     order.add(orderChoice);
     top.add(order);
+    // L'historique prend la place de la liste, avec les mêmes colonnes et la même barre.
+    historyToggle.setToolTipText(Texts.tip("history"));
+    historyToggle.addActionListener(e -> showHistory(historyToggle.isSelected()));
+    top.add(historyToggle);
     add(top, BorderLayout.NORTH);
-    add(new JScrollPane(table), BorderLayout.CENTER);
+    center.add(new JScrollPane(table), "list");
+    center.add(history, "history");
+    add(center, BorderLayout.CENTER);
 
     menu.add(item(Texts.t("library.loadLeft"), () -> load(session, Side.LEFT)));
     menu.add(item(Texts.t("library.loadRight"), () -> load(session, Side.RIGHT)));
@@ -159,6 +168,8 @@ final class LibraryPanel extends JPanel {
     menu.add(item(Texts.t("library.queueLeft"), () -> session.enqueue(Side.LEFT, selection())));
     menu.add(item(Texts.t("library.queueRight"), () -> session.enqueue(Side.RIGHT, selection())));
     menu.add(item(Texts.t("library.splitSelection"), () -> session.split(selection())));
+    menu.addSeparator();
+    TrackMenu.addThumbs(menu, session, this::selection, this::thumbsChanged);
     table.addMouseListener(
         new MouseAdapter() {
           @Override
@@ -175,9 +186,64 @@ final class LibraryPanel extends JPanel {
             if (!e.isPopupTrigger()) return;
             int row = table.rowAtPoint(e.getPoint());
             if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
-            if (table.getSelectedRowCount() > 0) menu.show(table, e.getX(), e.getY());
+            if (table.getSelectedRowCount() > 0) {
+              TrackMenu.showThumbs(menu, session, selection());
+              menu.show(table, e.getX(), e.getY());
+            }
           }
         });
+  }
+
+  /** La colonne des avis : un pouce vert ou rouge, rien sans avis. */
+  static DefaultTableCellRenderer thumbRenderer() {
+    return new DefaultTableCellRenderer() {
+      private final ThumbIcon up = new ThumbIcon(true, 15), down = new ThumbIcon(false, 15);
+
+      @Override
+      protected void setValue(Object v) {
+        int thumb = (Integer) v;
+        setHorizontalAlignment(CENTER);
+        setIcon(thumb > 0 ? up : thumb < 0 ? down : null);
+        setText("");
+      }
+    };
+  }
+
+  /** Bascule la zone centrale entre la liste des morceaux et l'historique d'écoute. */
+  void showHistory(boolean on) {
+    showsHistory = on;
+    historyToggle.setSelected(on);
+    views.show(center, on ? "history" : "list");
+    if (on) history.reload();
+    // L'ordre mélangé ou alphabétique ne vaut que pour la liste des morceaux.
+    orderMain.setEnabled(!on);
+    orderChoiceButton.setEnabled(!on);
+  }
+
+  boolean showsHistory() {
+    return showsHistory;
+  }
+
+  /** À rappeler de temps en temps : de nouvelles écoutes arrivent en haut de l'historique. */
+  void refreshHistory() {
+    if (showsHistory) history.reload();
+  }
+
+  /** Sélectionne ce morceau dans la liste (en vidant la recherche s'il la masquait). */
+  void reveal(Track track) {
+    search.setText("");
+    for (int i = 0; i < model.rows.size(); i++) {
+      if (model.rows.get(i).id() != track.id()) continue;
+      int view = table.convertRowIndexToView(i);
+      if (view < 0) return;
+      table.setRowSelectionInterval(view, view);
+      table.scrollRectToVisible(table.getCellRect(view, 0, true));
+      return;
+    }
+  }
+
+  private void thumbsChanged() {
+    setTracks(store.tracks());
   }
 
   private JButton icon(Pictos.Kind kind, String id, Runnable action) {
@@ -216,6 +282,7 @@ final class LibraryPanel extends JPanel {
   }
 
   private List<Track> selection() {
+    if (showsHistory) return history.selection();
     List<Track> out = new ArrayList<>();
     for (int row : table.getSelectedRows())
       out.add(model.rows.get(table.convertRowIndexToModel(row)));
@@ -302,6 +369,7 @@ final class LibraryPanel extends JPanel {
   }
 
   private void filter() {
+    history.setQuery(search.getText());
     String[] words = fold(search.getText().trim()).split("\\s+");
     sorter.setRowFilter(
         new javax.swing.RowFilter<Model, Integer>() {

@@ -49,6 +49,10 @@ public class SessionTest {
       queues.put(s, List.copyOf(ids));
     }
 
+    public List<HistoryEntry> history(int limit, int offset) {
+      return List.of();
+    }
+
     public long playStarted(long trackId) {
       started.add(trackId);
       return started.size();
@@ -66,6 +70,20 @@ public class SessionTest {
     }
 
     public void saveWave(long id, byte[] wave) {}
+
+    final Map<Long, Lyrics> lyrics = new HashMap<>();
+
+    public Lyrics lyrics(long id) {
+      return lyrics.get(id);
+    }
+
+    public void saveLyrics(long id, Lyrics found) {
+      lyrics.put(id, found);
+    }
+
+    public java.util.Set<Long> lyricsDone() {
+      return lyrics.keySet();
+    }
 
     public void setThumbs(long id, int thumbs) {
       all.replaceAll(
@@ -116,6 +134,58 @@ public class SessionTest {
       m.render(o, c, 4410);
       s.tick(0.1);
     }
+  }
+
+  @Test
+  public void thumbsOnSeveralTracksToggleTogether() {
+    Track a = track(1, 100), b = track(2, 100);
+    store.all.add(a);
+    store.all.add(b);
+    session.vote(List.of(a, b), 1);
+    assertEquals(1, session.thumbs(a));
+    assertEquals(1, session.thumbs(b));
+    session.vote(List.of(a), -1); // a change d'avis
+    session.vote(List.of(a, b), 1); // pas tous pareils : tous prennent le pouce
+    assertEquals(1, session.thumbs(a));
+    assertEquals(1, session.thumbs(b));
+    session.vote(List.of(a, b), 1); // tous l'ont : on le retire
+    assertEquals(0, session.thumbs(a));
+    assertEquals(0, session.thumbs(b));
+  }
+
+  @Test
+  public void currentSideIsTheOneThatPlays() {
+    store.all.add(track(1, 100));
+    store.all.add(track(2, 100));
+    session.load(Side.LEFT, store.all.get(0));
+    session.load(Side.RIGHT, store.all.get(1));
+    assertEquals(Side.LEFT, session.currentSide()); // rien ne joue, crossfader au milieu
+    mixer.setCrossfader(0.6);
+    assertEquals(Side.RIGHT, session.currentSide()); // rien ne joue : le côté du crossfader
+    session.togglePlay(Side.LEFT);
+    assertEquals(Side.LEFT, session.currentSide()); // une seule joue, même loin du crossfader
+  }
+
+  @Test
+  public void currentSideIsTheLouderWhenBothPlay() {
+    store.all.add(track(1, 100));
+    store.all.add(track(2, 100));
+    session.load(Side.LEFT, store.all.get(0));
+    session.load(Side.RIGHT, store.all.get(1));
+    session.togglePlay(Side.LEFT);
+    session.togglePlay(Side.RIGHT);
+    mixer.setCrossfader(0.5);
+    assertEquals(Side.RIGHT, session.currentSide());
+    mixer.setCrossfader(-0.5);
+    assertEquals(Side.LEFT, session.currentSide());
+  }
+
+  @Test
+  public void currentSideSkipsAnEmptyDeck() {
+    store.all.add(track(1, 100));
+    session.load(Side.RIGHT, store.all.get(0));
+    mixer.setCrossfader(-1);
+    assertEquals(Side.RIGHT, session.currentSide());
   }
 
   @Test

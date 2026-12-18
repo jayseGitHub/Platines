@@ -23,6 +23,8 @@ dependencies {
 
 test {
     useJUnit()
+    // Les tests ne lancent jamais la transcription, même sur un PC où elle est installée.
+    systemProperty 'platines.paroles', layout.buildDirectory.dir('sans-paroles').get().asFile.path
     if (project.hasProperty('shots')) { systemProperty 'platines.shots', project.property('shots') }
     testLogging {
         events 'failed'
@@ -102,7 +104,7 @@ tasks.register('pcImage', Exec) {
     def ops = objects.newInstance(FsOps)
     doFirst { ops.fs.delete { delete dest } } // jpackage refuse un dossier existant
     executable "${System.getProperty('java.home')}/bin/jpackage"
-    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.6.0',
+    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.11.1',
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),
             '--java-options', '--enable-native-access=ALL-UNNAMED',

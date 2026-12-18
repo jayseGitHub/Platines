@@ -1,5 +1,6 @@
 package com.platines.core.analysis;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -11,8 +12,14 @@ public class WaveformTest {
     for (int i = 0; i < 120 * rate; i++)
       w.feed((float) (0.8 * Math.sin(2 * Math.PI * hz * i / rate)));
     byte[] p = w.peaks();
-    int at = Waveform.BINS / 2 * Waveform.BANDS;
+    int at = Waveform.bins(120) / 2 * Waveform.BANDS;
     return new int[] {p[at] & 0xff, p[at + 1] & 0xff, p[at + 2] & 0xff};
+  }
+
+  @Test
+  public void sizeFollowsDuration() {
+    assertEquals(50 * 3 * 120, Waveform.size(120));
+    assertEquals(Waveform.size(180.2), new Waveform(11025, 180.2).peaks().length);
   }
 
   @Test

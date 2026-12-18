@@ -28,6 +28,7 @@ final class MixerPanel extends JPanel {
   private JSlider headphones;
   private Fader headMix;
   private final JToggleButton auto = new JToggleButton(Texts.t("mixer.auto"));
+  private final JButton fade = new JButton(Texts.t("mixer.fade"));
   private final LevelMeters meters;
 
   MixerPanel(Mixer mixer, Session session) {
@@ -57,12 +58,12 @@ final class MixerPanel extends JPanel {
             new Color(0xe0569a),
             Texts.t("mixer.right"),
             new Color(0x3d7dff));
-    crossfader.setToolTipText(Texts.tip("crossfader"));
+    crossfader.setToolTipText(Texts.keyed(Texts.tip("crossfader"), "\u2190 \u2192"));
     south.add(crossfader);
 
     JPanel autoRow = new JPanel();
     auto.setFocusable(false);
-    auto.setToolTipText(Texts.tip("auto"));
+    auto.setToolTipText(Texts.keyed(Texts.tip("auto"), "D"));
     auto.addActionListener(e -> session.setAuto(auto.isSelected()));
     JSpinner seconds = new JSpinner(new SpinnerNumberModel((int) session.fadeSeconds(), 1, 60, 1));
     seconds.addChangeListener(e -> session.setFadeSeconds((Integer) seconds.getValue()));
@@ -70,9 +71,8 @@ final class MixerPanel extends JPanel {
     ((JSpinner.DefaultEditor) seconds.getEditor())
         .getTextField()
         .setToolTipText(Texts.tip("seconds"));
-    JButton fade = new JButton(Texts.t("mixer.fade"));
     fade.setFocusable(false);
-    fade.setToolTipText(Texts.tip("fade"));
+    fade.setToolTipText(Texts.keyed(Texts.tip("fade"), "F"));
     fade.addActionListener(e -> session.fadeNow());
     autoRow.add(auto);
     autoRow.add(seconds);
@@ -101,6 +101,20 @@ final class MixerPanel extends JPanel {
     south.add(new JLabel(Texts.t("mixer.headMix")));
     south.add(headMix);
     add(south, BorderLayout.SOUTH);
+  }
+
+  void toggleAuto() {
+    auto.doClick();
+  }
+
+  void fadeNow() {
+    fade.doClick();
+  }
+
+  /** Pousse le crossfader à la main, comme en le glissant. */
+  void nudge(double delta) {
+    session.manualCrossfader(Math.max(-1, Math.min(1, mixer.crossfader() + delta)));
+    crossfader.setValue(mixer.crossfader());
   }
 
   /** Sans sortie « Casque » ni « Câble en Y », ces réglages n'ont aucun effet : on les grise. */

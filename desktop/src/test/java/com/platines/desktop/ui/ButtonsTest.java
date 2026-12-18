@@ -12,6 +12,7 @@ import com.platines.core.Track;
 import com.platines.desktop.SqliteStore;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -107,6 +108,10 @@ public class ButtonsTest {
   private static final java.util.Map<String, String> IDS =
       java.util.Map.ofEntries(
           java.util.Map.entry("Lecture", "play"),
+          java.util.Map.entry("Monter", "up"),
+          java.util.Map.entry("Descendre", "down"),
+          java.util.Map.entry("Retirer", "remove"),
+          java.util.Map.entry("Vider", "clear"),
           java.util.Map.entry("Pause", "play"),
           java.util.Map.entry("Début", "start"),
           java.util.Map.entry("Suivant", "next"),
@@ -362,6 +367,7 @@ public class ButtonsTest {
                     "Choisir une base Mixxx…",
                     "Analyser (6)",
                     "Sorties audio…",
+                    "Raccourcis clavier…",
                     "Langue / Language"),
                 all(app.menu, AbstractButton.class).stream()
                     .map(AbstractButton::getText)
@@ -385,7 +391,7 @@ public class ButtonsTest {
           assertTrue(tip(app.right, "play").contains("<b>Play</b>"));
           assertTrue(tip(app.right, "eject").contains("<b>Eject</b>"));
           button(app.mixerPanel, "Fade");
-          button(app.leftQueue, "Remove");
+          assertTrue(tip(app.leftQueue, "remove").contains("<b>Remove</b>"));
           assertTrue(tip(app.library, "split").contains("<b>Split in two</b>"));
           assertTrue(
               all(app.menu, AbstractButton.class).stream()
@@ -666,6 +672,249 @@ public class ButtonsTest {
           item("Scinder la sélection en deux");
           assertEquals(ids(4, 0), ids(session.queue(Side.LEFT)));
           assertEquals(ids(4, 1), ids(session.queue(Side.RIGHT)));
+        });
+  }
+
+  @Test
+  public void rightClickOnTheLibraryGivesThumbs() throws Exception {
+    edt(
+        () -> {
+          JTable table = all(app.library, JTable.class).get(0);
+          table.setRowSelectionInterval(2, 3);
+          item("Pouce en haut");
+          assertEquals(1, session.thumbs(tracks.get(2)));
+          assertEquals(1, session.thumbs(tracks.get(3)));
+          assertEquals(1, store.tracks().get(2).thumbs());
+          // Le menu coche ce que toute la sélection a déjà ; recliquer retire.
+          TrackMenu.showThumbs(app.library.menu, session, List.of(tracks.get(2), tracks.get(3)));
+          assertTrue(
+              ((javax.swing.JCheckBoxMenuItem) button(app.library.menu, "Pouce en haut"))
+                  .isSelected());
+          item("Pouce en haut");
+          assertEquals(0, session.thumbs(tracks.get(2)));
+          item("Pouce en bas");
+          assertEquals(-1, session.thumbs(tracks.get(3)));
+        });
+  }
+
+  @Test
+  public void listeningHistoryHasItsOwnListWithRightClick() throws Exception {
+    long first = store.playStarted(tracks.get(1).id());
+    store.playFinished(first, true);
+    store.playStarted(tracks.get(4).id());
+    edt(
+        () -> {
+          // Le bouton au-dessus de la liste bascule sur l'historique, mêmes colonnes.
+          JTable list = all(app.library, JTable.class).get(0);
+          JTable table = all(app.history, JTable.class).get(0);
+          assertEquals(list.getColumnCount(), table.getColumnCount());
+          for (int c = 0; c < list.getColumnCount(); c++)
+            assertEquals(list.getColumnName(c), table.getColumnName(c));
+          assertFalse(app.library.showsHistory());
+          button(app.library, "history").doClick(0);
+          assertTrue(app.library.showsHistory());
+          assertEquals(2, table.getRowCount());
+          // La plus récente en haut, avec son titre.
+          assertEquals("t5", table.getValueAt(0, 1));
+          assertEquals("t2", table.getValueAt(1, 1));
+          assertFalse(button(app.library, "order").isEnabled());
+          table.setRowSelectionInterval(1, 1);
+          // Les boutons de la barre agissent sur la sélection de l'historique.
+          button(app.library, "toRight").doClick(0);
+          assertEquals(ids(1), ids(session.queue(Side.RIGHT)));
+          button(app.history.menu, "Charger sur la platine droite").doClick(0);
+          assertEquals(tracks.get(1).id(), deck(Side.RIGHT).track().id());
+          button(app.history.menu, "Ajouter à la file gauche").doClick(0);
+          assertEquals(ids(1), ids(session.queue(Side.LEFT)));
+          button(app.history.menu, "Pouce en bas").doClick(0);
+          assertEquals(-1, session.thumbs(tracks.get(1)));
+          assertEquals(-1, table.getValueAt(1, 8));
+          assertEquals(1, table.getSelectedRowCount()); // la sélection survit
+          button(app.history.menu, "Montrer dans la bibliothèque").doClick(0);
+          assertFalse(app.library.showsHistory());
+          assertFalse(((javax.swing.JToggleButton) button(app.library, "history")).isSelected());
+          assertEquals(1, list.getSelectedRowCount());
+          assertEquals("t2", list.getValueAt(list.getSelectedRow(), 1));
+          assertTrue(button(app.library, "order").isEnabled());
+        });
+  }
+
+  @Test
+  public void historyRowTooltipGivesTheDate() throws Exception {
+    store.playFinished(store.playStarted(tracks.get(0).id()), true);
+    edt(
+        () -> {
+          button(app.library, "history").doClick(0);
+          JTable table = all(app.history, JTable.class).get(0);
+          java.awt.Rectangle r = table.getCellRect(0, 1, true);
+          String tip =
+              table.getToolTipText(
+                  new MouseEvent(table, MouseEvent.MOUSE_MOVED, 0, 0, r.x + 3, r.y + 3, 0, false));
+          assertTrue(tip, tip.startsWith("Écouté le 20"));
+          assertTrue(tip, tip.endsWith("En entier"));
+        });
+  }
+
+  private void fiveListens() {
+    for (int i = 0; i < 5; i++) store.playFinished(store.playStarted(tracks.get(i).id()), true);
+  }
+
+  @Test
+  public void historyComesByPages() throws Exception {
+    fiveListens();
+    int before = HistoryPanel.pageSize;
+    HistoryPanel.pageSize = 2;
+    try {
+      edt(
+          () -> {
+            app.history.reload();
+            assertEquals(2, app.history.loaded());
+            assertFalse(app.history.isComplete());
+            app.history.loadMore();
+            assertEquals(4, app.history.loaded());
+            // Une écoute arrivée entre deux pages décale tout : pas de doublon pour autant.
+            store.playFinished(store.playStarted(tracks.get(5).id()), true);
+            app.history.loadMore();
+            assertEquals(5, app.history.loaded());
+            app.history.loadMore();
+            assertTrue(app.history.isComplete());
+            JTable table = all(app.history, JTable.class).get(0);
+            assertEquals(
+                5,
+                java.util.stream.IntStream.range(0, table.getRowCount())
+                    .mapToObj(r -> table.getValueAt(r, 1))
+                    .distinct()
+                    .count());
+          });
+    } finally {
+      HistoryPanel.pageSize = before;
+    }
+  }
+
+  @Test
+  public void searchingTheHistoryLoadsAllOfIt() throws Exception {
+    fiveListens();
+    int before = HistoryPanel.pageSize;
+    HistoryPanel.pageSize = 2;
+    try {
+      edt(
+          () -> {
+            app.history.reload();
+            assertEquals(2, app.history.loaded());
+            all(app.library, javax.swing.JTextField.class).get(0).setText("t3");
+            // la recherche vaut pour la liste comme pour l'historique, qu'elle charge en entier
+            assertTrue(app.history.isComplete());
+            assertEquals(5, app.history.loaded());
+            assertEquals(1, all(app.history, JTable.class).get(0).getRowCount());
+          });
+    } finally {
+      HistoryPanel.pageSize = before;
+    }
+  }
+
+  private boolean key(int id, int code, char c, int modifiers) {
+    return app.shortcuts.dispatch(
+        new java.awt.event.KeyEvent(new javax.swing.JPanel(), id, 0, modifiers, code, c), true);
+  }
+
+  private void tap(int code, char c) {
+    key(java.awt.event.KeyEvent.KEY_PRESSED, code, c, 0);
+    key(java.awt.event.KeyEvent.KEY_RELEASED, code, c, 0);
+  }
+
+  @Test
+  public void keyboardDrivesTheDecksAndTheCrossfader() throws Exception {
+    edt(
+        () -> {
+          session.load(Side.LEFT, tracks.get(0));
+          session.load(Side.RIGHT, tracks.get(1));
+          app.tick();
+          tap(java.awt.event.KeyEvent.VK_L, 'l');
+          assertTrue(mixer.deck(Side.RIGHT).playing());
+          assertFalse(mixer.deck(Side.LEFT).playing());
+          // L'espace agit sur la platine qui joue.
+          tap(java.awt.event.KeyEvent.VK_SPACE, ' ');
+          assertFalse(mixer.deck(Side.RIGHT).playing());
+          tap(java.awt.event.KeyEvent.VK_A, 'a');
+          assertTrue(mixer.deck(Side.LEFT).playing());
+          tap(java.awt.event.KeyEvent.VK_SPACE, ' ');
+          assertFalse(mixer.deck(Side.LEFT).playing());
+          // Crossfader : petits pas, grands pas avec Maj.
+          mixer.setCrossfader(0);
+          double before = mixer.crossfader();
+          tap(java.awt.event.KeyEvent.VK_RIGHT, '\uffff');
+          assertEquals(before + 0.05, mixer.crossfader(), 1e-9);
+          key(
+              java.awt.event.KeyEvent.KEY_PRESSED,
+              java.awt.event.KeyEvent.VK_LEFT,
+              '\uffff',
+              java.awt.event.InputEvent.SHIFT_DOWN_MASK);
+          assertEquals(before + 0.05 - 0.25, mixer.crossfader(), 1e-9);
+          // ↑ et ↓ restent à la liste des morceaux.
+          assertFalse(
+              key(java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.VK_UP, '\uffff', 0));
+          assertFalse(
+              key(
+                  java.awt.event.KeyEvent.KEY_PRESSED,
+                  java.awt.event.KeyEvent.VK_DOWN,
+                  '\uffff',
+                  0));
+          // Pouces, Auto DJ.
+          tap(java.awt.event.KeyEvent.VK_S, 's');
+          assertEquals(1, session.thumbs(Side.LEFT));
+          tap(java.awt.event.KeyEvent.VK_N, 'n');
+          assertEquals(-1, session.thumbs(Side.RIGHT));
+          assertFalse(session.auto());
+          tap(java.awt.event.KeyEvent.VK_D, 'd');
+          assertTrue(session.auto());
+        });
+  }
+
+  @Test
+  public void keysDoNothingWhileTypingOrWhenAnotherWindowHasFocus() throws Exception {
+    edt(
+        () -> {
+          session.load(Side.LEFT, tracks.get(0));
+          javax.swing.JTextField field = new javax.swing.JTextField();
+          boolean taken =
+              app.shortcuts.dispatch(
+                  new java.awt.event.KeyEvent(
+                      field,
+                      java.awt.event.KeyEvent.KEY_PRESSED,
+                      0,
+                      0,
+                      java.awt.event.KeyEvent.VK_A,
+                      'a'),
+                  true);
+          assertFalse(taken);
+          assertFalse(mixer.deck(Side.LEFT).playing());
+          assertFalse(
+              key(
+                  java.awt.event.KeyEvent.KEY_PRESSED,
+                  java.awt.event.KeyEvent.VK_A,
+                  'a',
+                  java.awt.event.InputEvent.CTRL_DOWN_MASK));
+          assertFalse(
+              app.shortcuts.dispatch(
+                  new java.awt.event.KeyEvent(
+                      new javax.swing.JPanel(),
+                      java.awt.event.KeyEvent.KEY_PRESSED,
+                      0,
+                      0,
+                      java.awt.event.KeyEvent.VK_A,
+                      'a'),
+                  false));
+          assertFalse(mixer.deck(Side.LEFT).playing());
+        });
+  }
+
+  @Test
+  public void tooltipsNameTheirKey() throws Exception {
+    edt(
+        () -> {
+          javax.swing.AbstractButton play = button(app.left, "play");
+          assertTrue(play.getToolTipText().contains("Raccourci : A"));
+          assertTrue(button(app.right, "eject").getToolTipText().contains("Raccourci : O"));
         });
   }
 

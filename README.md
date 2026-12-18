@@ -69,6 +69,9 @@ le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.t
   gauche et le casque à droite) et un retard en ms pour compenser le Bluetooth.
 - À chaque lancement, les nouveaux fichiers sont repérés et analysés en arrière-plan (BPM,
   tonalité, volume, silences). **Analyser**, dans le menu, arrête ou reprend cette analyse.
+- **Analyser** transcrit aussi les paroles des morceaux qui n'en ont pas, si la transcription est
+  installée (voir [Paroles](#paroles)). Elles défilent en bas de l'onde de la platine : la ligne
+  chantée, puis la suivante.
 
 À la fermeture comme après un plantage, Platines rouvre dans le même état : morceaux sur les
 platines à la même position, crossfader, volumes, Auto DJ, fenêtre. Rien ne joue avant d'appuyer sur
@@ -78,6 +81,30 @@ La galerie de tous les boutons, avec ce que fait chacun, est dans [docs/galerie.
 Pour la refaire après un changement d'interface :
 `.\gradlew :desktop:test --tests '*GalleryTest' -Pshots=<dossier>` (elle y écrit `galerie.html` ; y mettre
 avant une capture `vue.png` faite avec `--shot` pour l'image d'ouverture).
+
+## Paroles
+
+Transcription locale par [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (modèle
+`small`, sur le processeur) : rien n'est envoyé sur Internet, hormis le téléchargement du modèle
+(environ 480 Mo) la première fois. Platines ne l'installe pas ; il faut Python 3.12 et `uv` :
+
+```powershell
+uv venv "$env:LOCALAPPDATA\Platines\paroles\venv" --python 3.12
+```
+
+```powershell
+uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.exe" faster-whisper==1.2.1
+```
+
+- Les paroles ne sont cherchées qu'après un clic sur **Analyser**, et jusqu'à ce qu'on arrête ou
+  qu'on ferme Platines. Les morceaux des platines puis des files passent d'abord.
+- Compter de 0,3 à 1,1 fois la durée d'un morceau (mesuré sur cinq morceaux) et 1 Go de
+  mémoire.
+- C'est une transcription automatique : elle contient des erreurs, et peut inventer quelques mots
+  sur un passage sans chant. La langue est détectée une fois, au début du morceau : un passage dans
+  une autre langue peut ressortir traduit.
+- Elles sont gardées dans la base de Platines ; un fichier modifié est retranscrit.
+- En cas de problème, voir `%LOCALAPPDATA%\Platines\paroles\worker.log`.
 
 ## Compteurs d'écoute
 

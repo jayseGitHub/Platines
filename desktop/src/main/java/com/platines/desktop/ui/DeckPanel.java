@@ -40,6 +40,8 @@ final class DeckPanel extends JPanel {
   private final JComboBox<String> output = new JComboBox<>();
   private final JToggleButton like = thumb(true), dislike = thumb(false);
   private final Side side;
+  private final java.util.Map<String, javax.swing.AbstractButton> buttons =
+      new java.util.HashMap<>();
   private final Session session;
   private boolean headphones = true;
   private final Store store;
@@ -65,7 +67,7 @@ final class DeckPanel extends JPanel {
     this.root = root;
     this.background = background;
     wave = new WaveView(deck, side, s -> mixer.seek(deck, s));
-    wave.setToolTipText(Texts.tip("wave"));
+    wave.setTips(Texts.keyed(Texts.tip("wave"), "+ -"), Texts.tip("overview"));
     setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 
     title.setFont(title.getFont().deriveFont(Font.PLAIN, 17f));
@@ -105,7 +107,16 @@ final class DeckPanel extends JPanel {
     next.addActionListener(e -> session.loadNext(side));
     out.addActionListener(e -> session.eject(side));
     cue.addActionListener(e -> deck.setPfl(cue.isSelected()));
-    for (var b : new javax.swing.AbstractButton[] {play, start, next, out, cue}) buttons.add(b);
+    for (var b : new javax.swing.AbstractButton[] {play, start, next, out, cue}) {
+      buttons.add(b);
+      this.buttons.put(b.getName(), b);
+      if (b != play) b.setToolTipText(keyed(b.getName(), Texts.tip(b.getName())));
+    }
+    this.buttons.put("like", like);
+    this.buttons.put("dislike", dislike);
+    like.setToolTipText(keyed("like", Texts.tip("like")));
+    dislike.setToolTipText(keyed("dislike", Texts.tip("dislike")));
+    play.setToolTipText(keyed("play", Texts.tip("play")));
     output.addItem(mainOutput);
     devices.forEach(output::addItem);
     showOutput();
@@ -121,6 +132,16 @@ final class DeckPanel extends JPanel {
     south.add(buttons, BorderLayout.WEST);
     south.add(output, BorderLayout.CENTER);
     add(south, BorderLayout.SOUTH);
+  }
+
+  private String keyed(String action, String tip) {
+    return Texts.keyed(tip, Shortcuts.key(side, action));
+  }
+
+  /** Appui sur un bouton de la platine, comme à la souris (sans effet s'il est grisé). */
+  void press(String action) {
+    javax.swing.AbstractButton b = buttons.get(action);
+    if (b != null && b.isEnabled()) b.doClick();
   }
 
   private static JToggleButton thumb(boolean up) {
@@ -157,7 +178,9 @@ final class DeckPanel extends JPanel {
   void setHeadphonesAvailable(boolean available) {
     headphones = available;
     cue.setToolTipText(
-        available ? Texts.tip("cue") : Texts.tipInfo("cue", Texts.t("headphones.none")));
+        keyed(
+            "cue",
+            available ? Texts.tip("cue") : Texts.tipInfo("cue", Texts.t("headphones.none"))));
   }
 
   void refresh() {
@@ -165,6 +188,7 @@ final class DeckPanel extends JPanel {
     if (t != shown) {
       shown = t;
       wave.setPeaks(null);
+      wave.setLyrics(t == null ? null : store.lyrics(t.id()));
       if (t == null) {
         title.setText(Texts.t("deck.empty"));
         artist.setText(" ");
@@ -182,7 +206,7 @@ final class DeckPanel extends JPanel {
     if (deck.playing() != showsPause) {
       showsPause = deck.playing();
       play.setIcon(new Pictos(showsPause ? Pictos.Kind.PAUSE : Pictos.Kind.PLAY, IconButtons.SIZE));
-      play.setToolTipText(Texts.tip(showsPause ? "pause" : "play"));
+      play.setToolTipText(keyed("play", Texts.tip(showsPause ? "pause" : "play")));
       play.getAccessibleContext().setAccessibleName(Texts.title(showsPause ? "pause" : "play"));
     }
     showThumbs();
@@ -192,12 +216,17 @@ final class DeckPanel extends JPanel {
     wave.repaint();
   }
 
+  /** Les paroles ont pu être transcrites depuis le chargement du morceau. */
+  void reloadLyrics() {
+    if (shown != null && !wave.hasLyrics()) wave.setLyrics(store.lyrics(shown.id()));
+  }
+
   private void loadPeaks(Track t) {
     background.execute(
         () -> {
           byte[] peaks = store.wave(t.id());
-          // Les formes d'onde d'avant la 0.4 n'avaient qu'une couche : on les recalcule.
-          if (peaks == null || peaks.length != Waveform.SIZE) {
+          // Les formes d'onde d'avant la 0.7 étaient plus grossières : on les recalcule.
+          if (peaks == null || peaks.length != Waveform.size(t.duration())) {
             try {
               peaks = Waveforms.compute(root.get().resolve(t.path()), t.duration());
             } catch (IOException e) {

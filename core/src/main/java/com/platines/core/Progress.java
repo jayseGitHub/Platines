@@ -17,5 +17,12 @@ public sealed interface Progress {
 
   record AnalysisDone(int done) implements Progress {}
 
+  /** {@code hoursLeft} vaut -1 tant qu'aucun morceau ne permet de l'estimer. */
+  record Transcribing(int current, int total, String title, double hoursLeft) implements Progress {}
+
+  record LyricsStopped(int done, int total) implements Progress {}
+
+  record LyricsDone(int done) implements Progress {}
+
   record Failed(Exception error) implements Progress {}
 }

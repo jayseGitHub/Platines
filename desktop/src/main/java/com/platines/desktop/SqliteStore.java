@@ -1,5 +1,7 @@
 package com.platines.desktop;
 
+import com.platines.core.HistoryEntry;
+import com.platines.core.Lyrics;
 import com.platines.core.Schema;
 import com.platines.core.Side;
 import com.platines.core.Store;
@@ -17,7 +19,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class SqliteStore implements Store, AutoCloseable {
   private final Connection db;
@@ -83,34 +87,63 @@ public final class SqliteStore implements Store, AutoCloseable {
     }
   }
 
+  private static final String TRACK_COLUMNS =
+      "t.id,t.path,t.artist,t.title,t.album,t.duration,t.bpm,t.key_id,t.gain,t.sound_start,"
+          + "t.sound_end,t.analysis,t.starts+t.mixxx_plays,t.fulls,t.mixxx_plays,t.thumbs";
+
+  /** Les seize colonnes de {@link #TRACK_COLUMNS}, à partir de la première. */
+  private static Track track(ResultSet r) throws SQLException {
+    return new Track(
+        r.getLong(1),
+        r.getString(2),
+        r.getString(3),
+        r.getString(4),
+        r.getString(5),
+        r.getDouble(6),
+        r.getDouble(7),
+        r.getInt(8),
+        r.getDouble(9),
+        r.getDouble(10),
+        r.getDouble(11),
+        r.getString(12),
+        r.getInt(13),
+        r.getInt(14),
+        r.getInt(15),
+        r.getInt(16));
+  }
+
   @Override
   public synchronized List<Track> tracks() {
     String sql =
-        "SELECT id,path,artist,title,album,duration,bpm,key_id,gain,sound_start,sound_end,analysis,"
-            + "starts+mixxx_plays,fulls,mixxx_plays,thumbs FROM tracks WHERE missing=0 "
-            + "ORDER BY artist COLLATE NOCASE, album COLLATE NOCASE, title COLLATE NOCASE";
+        "SELECT "
+            + TRACK_COLUMNS
+            + " FROM tracks t WHERE t.missing=0 "
+            + "ORDER BY t.artist COLLATE NOCASE, t.album COLLATE NOCASE, t.title COLLATE NOCASE";
     List<Track> out = new ArrayList<>();
     try (PreparedStatement p = prep(sql);
         ResultSet r = p.executeQuery()) {
-      while (r.next())
-        out.add(
-            new Track(
-                r.getLong(1),
-                r.getString(2),
-                r.getString(3),
-                r.getString(4),
-                r.getString(5),
-                r.getDouble(6),
-                r.getDouble(7),
-                r.getInt(8),
-                r.getDouble(9),
-                r.getDouble(10),
-                r.getDouble(11),
-                r.getString(12),
-                r.getInt(13),
-                r.getInt(14),
-                r.getInt(15),
-                r.getInt(16)));
+      while (r.next()) out.add(track(r));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
+  }
+
+  @Override
+  public synchronized List<HistoryEntry> history(int limit, int offset) {
+    // Les dates de Platines ont un T (ISO), celles de Mixxx une espace : on les compare pareil.
+    String sql =
+        "SELECT "
+            + TRACK_COLUMNS
+            + ",p.started_at,p.full,p.source FROM plays p JOIN tracks t ON t.id=p.track_id "
+            + "WHERE t.missing=0 ORDER BY replace(p.started_at,'T',' ') DESC, p.id DESC LIMIT ? OFFSET ?";
+    List<HistoryEntry> out = new ArrayList<>();
+    try (PreparedStatement p = prep(sql, limit, offset);
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) {
+        int full = r.getObject(18) == null ? -1 : r.getInt(18);
+        out.add(new HistoryEntry(track(r), r.getString(17), full, r.getString(19)));
+      }
     } catch (SQLException e) {
       throw new IllegalStateException(e);
     }
@@ -131,6 +164,9 @@ public final class SqliteStore implements Store, AutoCloseable {
   /** Fichier nouveau ou modifié : tags relus, analyse à refaire, compteurs conservés. */
   void putFile(
       String path, long size, long mtime, String artist, String title, String album, double dur) {
+    run(
+        "DELETE FROM lyrics WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)",
+        Track.key(path));
     run(
         "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
             + " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path_key) DO UPDATE SET path=excluded.path,"
@@ -199,6 +235,38 @@ public final class SqliteStore implements Store, AutoCloseable {
   @Override
   public void saveWave(long id, byte[] wave) {
     run("UPDATE tracks SET wave=? WHERE id=?", wave, id);
+  }
+
+  @Override
+  public synchronized Lyrics lyrics(long trackId) {
+    try (PreparedStatement p = prep("SELECT failed,body FROM lyrics WHERE track_id=?", trackId);
+        ResultSet r = p.executeQuery()) {
+      if (!r.next()) return null;
+      return r.getInt(1) != 0 ? Lyrics.FAILED : Lyrics.decode(r.getString(2));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void saveLyrics(long trackId, Lyrics lyrics) {
+    run(
+        "INSERT OR REPLACE INTO lyrics VALUES(?,?,?)",
+        trackId,
+        lyrics.failed() ? 1 : 0,
+        lyrics.encode());
+  }
+
+  @Override
+  public synchronized Set<Long> lyricsDone() {
+    Set<Long> out = new HashSet<>();
+    try (PreparedStatement p = prep("SELECT track_id FROM lyrics");
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) out.add(r.getLong(1));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
   }
 
   @Override

@@ -35,24 +35,23 @@ final class QueuePanel extends JPanel {
     list.setFixedCellHeight(22);
     add(header, BorderLayout.NORTH);
     add(new JScrollPane(list), BorderLayout.CENTER);
-    JPanel buttons = new JPanel(new GridLayout(2, 2, 4, 4));
-    buttons.add(button("up", () -> move(-1)));
-    buttons.add(button("down", () -> move(1)));
+    // Quatre pictos sur une ligne, à la largeur de la file.
+    JPanel buttons = new JPanel(new GridLayout(1, 4, 4, 0));
+    buttons.add(button(Pictos.Kind.UP, "up", () -> move(-1)));
+    buttons.add(button(Pictos.Kind.DOWN, "down", () -> move(1)));
     buttons.add(
         button(
+            Pictos.Kind.REMOVE,
             "remove",
             () -> {
               if (list.getSelectedIndex() >= 0) session.remove(side, list.getSelectedIndex());
             }));
-    buttons.add(button("clear", () -> session.clear(side)));
+    buttons.add(button(Pictos.Kind.CLEAR, "clear", () -> session.clear(side)));
     add(buttons, BorderLayout.SOUTH);
   }
 
-  private JButton button(String id, Runnable action) {
-    JButton b = new JButton(Texts.t("queue." + id));
-    b.setName(id);
-    b.setToolTipText(Texts.tip(id));
-    b.setFocusable(false);
+  private JButton button(Pictos.Kind kind, String id, Runnable action) {
+    JButton b = IconButtons.plain(kind, id);
     b.addActionListener(
         e -> {
           action.run();
