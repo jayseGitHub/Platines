@@ -2,6 +2,7 @@ package com.platines.desktop.ui;
 
 import com.platines.core.Keys;
 import com.platines.core.Mixer;
+import com.platines.core.Search;
 import com.platines.core.Session;
 import com.platines.core.Shuffle;
 import com.platines.core.Side;
@@ -11,12 +12,10 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -56,6 +55,7 @@ final class LibraryPanel extends JPanel {
   private final JButton orderMain;
   final JPopupMenu orderMenu = new JPopupMenu();
   private final Store store;
+  private final Search finder;
   // Place de chaque morceau dans le mélange en cours ; vide = ordre alphabétique, celui de la base.
   // L'ordre est figé au clic : donner un pouce ne doit pas faire bouger la liste.
   private final Map<Long, Integer> rank = new HashMap<>();
@@ -70,15 +70,29 @@ final class LibraryPanel extends JPanel {
   private final Session session;
   final JPopupMenu menu = new JPopupMenu();
 
+  /** L'écriture des tags dans les fichiers, confiée à la fenêtre. */
+  interface Tagger {
+    boolean running();
+
+    /** Lance l'écriture pour ces morceaux, ou arrête celle qui tourne. */
+    void write(List<Track> tracks);
+  }
+
+  private final JMenuItem writeTags = new JMenuItem();
+  Tagger tagger;
+
   LibraryPanel(Mixer mixer, Session session, Store store) {
     super(new BorderLayout(0, 4));
     this.mixer = mixer;
     this.session = session;
     this.store = store;
+    finder = new Search(store);
+    finder.refresh();
     history =
         new HistoryPanel(
             session,
             store,
+            finder,
             track -> {
               showHistory(false);
               reveal(track);
@@ -170,6 +184,10 @@ final class LibraryPanel extends JPanel {
     menu.add(item(Texts.t("library.splitSelection"), () -> session.split(selection())));
     menu.addSeparator();
     TrackMenu.addThumbs(menu, session, this::selection, this::thumbsChanged);
+    menu.addSeparator();
+    writeTags.setName("writeTags");
+    writeTags.addActionListener(e -> tagger.write(selection()));
+    menu.add(writeTags);
     table.addMouseListener(
         new MouseAdapter() {
           @Override
@@ -188,6 +206,8 @@ final class LibraryPanel extends JPanel {
             if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
             if (table.getSelectedRowCount() > 0) {
               TrackMenu.showThumbs(menu, session, selection());
+              writeTags.setText(
+                  Texts.t(tagger.running() ? "library.stopTags" : "library.writeTags"));
               menu.show(table, e.getX(), e.getY());
             }
           }
@@ -362,23 +382,23 @@ final class LibraryPanel extends JPanel {
     }
   }
 
-  private static String fold(String s) {
-    return Normalizer.normalize(s, Normalizer.Form.NFD)
-        .replaceAll("\\p{M}", "")
-        .toLowerCase(Locale.ROOT);
+  /** Les paroles connues ont changé : appelable depuis un fil de fond. */
+  void refreshLyrics() {
+    finder.refresh();
+    javax.swing.SwingUtilities.invokeLater(
+        () -> {
+          if (!search.getText().isBlank()) filter();
+        });
   }
 
   private void filter() {
     history.setQuery(search.getText());
-    String[] words = fold(search.getText().trim()).split("\\s+");
+    var found = finder.matching(search.getText());
     sorter.setRowFilter(
         new javax.swing.RowFilter<Model, Integer>() {
           @Override
           public boolean include(Entry<? extends Model, ? extends Integer> entry) {
-            Track t = model.rows.get(entry.getIdentifier());
-            String text = fold(t.artist() + " " + t.title() + " " + t.album() + " " + t.path());
-            for (String w : words) if (!text.contains(w)) return false;
-            return true;
+            return found.test(model.rows.get(entry.getIdentifier()));
           }
         });
   }

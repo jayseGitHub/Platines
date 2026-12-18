@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 — 2026-12-18
+
+- La recherche (liste et historique) cherche aussi dans les paroles, sans les afficher
+- Clic droit : écrire le BPM, la tonalité et le volume (ReplayGain) dans les fichiers MP3 et OGG
+
 ## 0.11.1 — 2026-12-18
 
 - Paroles : la langue est détectée une seule fois par morceau (au lieu de chaque passage), ce qui

@@ -212,6 +212,7 @@ public final class App {
     leftQueue = new QueuePanel(Side.LEFT, session);
     rightQueue = new QueuePanel(Side.RIGHT, session);
     library = new LibraryPanel(mixer, session, store);
+    library.tagger = tagger;
     history = library.history;
 
     JPanel content = new JPanel(new BorderLayout());
@@ -438,6 +439,7 @@ public final class App {
   private void reload() {
     List<Track> tracks = store.tracks();
     library.setTracks(tracks);
+    background.execute(library::refreshLyrics);
     session.reload();
     java.util.Set<Long> heard = LyricsWorker.available() ? store.lyricsDone() : null;
     long todo =
@@ -468,6 +470,38 @@ public final class App {
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();
     }
+  }
+
+  private final LibraryPanel.Tagger tagger =
+      new LibraryPanel.Tagger() {
+        @Override
+        public boolean running() {
+          return jobs.tagging();
+        }
+
+        @Override
+        public void write(List<Track> tracks) {
+          if (jobs.tagging()) {
+            jobs.stopTagging();
+            return;
+          }
+          int ok =
+              JOptionPane.showConfirmDialog(
+                  frame,
+                  Texts.t("tags.confirm", tracks.size()),
+                  Texts.t("tags.title"),
+                  JOptionPane.OK_CANCEL_OPTION,
+                  JOptionPane.WARNING_MESSAGE);
+          if (ok == JOptionPane.OK_OPTION) jobs.writeTags(tracks, busyTracks());
+        }
+      };
+
+  /** Les morceaux qu'on est en train de jouer : on n'y touche pas. */
+  private java.util.Set<Long> busyTracks() {
+    java.util.Set<Long> ids = new java.util.HashSet<>();
+    for (var deck : List.of(mixer.deck(Side.LEFT), mixer.deck(Side.RIGHT), mixer.preview()))
+      if (deck.track() != null) ids.add(deck.track().id());
+    return ids;
   }
 
   private List<Long> wantedLyrics() {

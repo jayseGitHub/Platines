@@ -25,6 +25,11 @@ public record Lyrics(boolean failed, List<Line> lines) {
     return found;
   }
 
+  /** Les paroles seules, sans les heures. */
+  public String text() {
+    return String.join(" ", lines.stream().map(Line::text).toList());
+  }
+
   /** Une ligne de texte par ligne : début, fin et paroles séparés par des tabulations. */
   public String encode() {
     StringBuilder out = new StringBuilder();

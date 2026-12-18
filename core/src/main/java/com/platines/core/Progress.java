@@ -24,5 +24,9 @@ public sealed interface Progress {
 
   record LyricsDone(int done) implements Progress {}
 
+  record Tagging(int current, int total, String title) implements Progress {}
+
+  record Tagged(int written, int unchanged, int skipped, int failed) implements Progress {}
+
   record Failed(Exception error) implements Progress {}
 }

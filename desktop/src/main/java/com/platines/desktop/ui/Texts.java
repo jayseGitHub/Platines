@@ -104,6 +104,9 @@ public final class Texts {
                   p.title(),
                   (int) Math.ceil(p.hoursLeft()));
       case Progress.LyricsStopped p -> t("progress.lyricsStopped", p.done(), p.total());
+      case Progress.Tagging p -> t("progress.tagging", p.current(), p.total(), p.title());
+      case Progress.Tagged p ->
+          t("progress.tagged", p.written(), p.unchanged(), p.skipped(), p.failed());
       case Progress.LyricsDone p -> t("progress.lyricsDone", p.done());
       case Progress.Failed p -> t("progress.failed", describe(p.error()));
     };

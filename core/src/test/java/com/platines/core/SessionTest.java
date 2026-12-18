@@ -81,6 +81,15 @@ public class SessionTest {
       lyrics.put(id, found);
     }
 
+    public Map<Long, String> lyricsTexts() {
+      Map<Long, String> out = new HashMap<>();
+      lyrics.forEach(
+          (id, found) -> {
+            if (!found.failed()) out.put(id, found.text());
+          });
+      return out;
+    }
+
     public java.util.Set<Long> lyricsDone() {
       return lyrics.keySet();
     }

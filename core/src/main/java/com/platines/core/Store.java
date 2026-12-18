@@ -1,6 +1,7 @@
 package com.platines.core;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Persistance. JDBC sur PC, android.database sur Android ; le schéma est {@code schema.sql}. */
@@ -35,6 +36,9 @@ public interface Store {
   Lyrics lyrics(long trackId);
 
   void saveLyrics(long trackId, Lyrics lyrics);
+
+  /** Le texte des paroles de chaque morceau qui en a, pour la recherche. */
+  Map<Long, String> lyricsTexts();
 
   /** Les morceaux dont les paroles ont déjà été cherchées. */
   Set<Long> lyricsDone();

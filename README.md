@@ -38,6 +38,8 @@ le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.t
   Toutes sont dans la [galerie](docs/galerie.html).
 - Sélectionner des morceaux dans la liste, puis le picto **flèche vers la barre** de gauche ou de
   droite (ajouter à la file) ou le **Y** (scinder en deux).
+- La **recherche** porte sur l'artiste, le titre, l'album, le chemin et, à partir de trois
+  caractères, les paroles transcrites (sans les afficher).
 - Le bouton **ordre** (mélange ou A↓Z, avec sa petite flèche ▾) change l'ordre de la liste : le clic
   mélange (les morceaux d'un même artiste sont étalés), la flèche permet de revenir à l'ordre
   alphabétique. Les files ne bougent pas : pour écouter dans cet ordre, les vider, Ctrl+A, puis
@@ -105,6 +107,19 @@ uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.
   une autre langue peut ressortir traduit.
 - Elles sont gardées dans la base de Platines ; un fichier modifié est retranscrit.
 - En cas de problème, voir `%LOCALAPPDATA%\Platines\paroles\worker.log`.
+
+## Écrire dans les fichiers
+
+Clic droit sur une sélection de la liste (Ctrl+A pour tout) : **Écrire BPM, tonalité et volume dans
+les fichiers**. Platines ne le fait jamais de lui-même.
+
+- MP3 (ID3v2.3) : `TBPM`, `TKEY`, `REPLAYGAIN_TRACK_GAIN` ; Ogg Vorbis : `BPM`, `INITIALKEY`,
+  `REPLAYGAIN_TRACK_GAIN` (référence -18 LUFS). Les autres formats sont ignorés.
+- Seuls ces trois champs changent ; les valeurs qu'ils avaient sont remplacées. Tout le reste est
+  recopié tel quel, et ffmpeg vérifie que l'audio est identique avant de remplacer le fichier.
+- Les morceaux chargés sur une platine ou en préécoute sont ignorés. Un fichier dont la forme n'est
+  pas reconnue est laissé intact et compté en échec.
+- Aucune sauvegarde des originaux n'est faite.
 
 ## Compteurs d'écoute
 

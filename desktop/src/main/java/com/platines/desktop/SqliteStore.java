@@ -19,8 +19,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class SqliteStore implements Store, AutoCloseable {
@@ -183,6 +185,14 @@ public final class SqliteStore implements Store, AutoCloseable {
         dur);
   }
 
+  /**
+   * Platines vient d'écrire des tags dans ce fichier : on retient sa nouvelle taille et sa date,
+   * sinon le prochain scan le croirait changé et jetterait son analyse et ses paroles.
+   */
+  void fileRewritten(String path, long size, long mtime) {
+    run("UPDATE tracks SET size=?, mtime=? WHERE path_key=?", size, mtime, Track.key(path));
+  }
+
   synchronized List<String> knownPaths() {
     List<String> out = new ArrayList<>();
     try (PreparedStatement p = prep("SELECT path FROM tracks WHERE missing=0");
@@ -255,6 +265,18 @@ public final class SqliteStore implements Store, AutoCloseable {
         trackId,
         lyrics.failed() ? 1 : 0,
         lyrics.encode());
+  }
+
+  @Override
+  public synchronized Map<Long, String> lyricsTexts() {
+    Map<Long, String> out = new HashMap<>();
+    try (PreparedStatement p = prep("SELECT track_id,body FROM lyrics WHERE failed=0");
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) out.put(r.getLong(1), Lyrics.decode(r.getString(2)).text());
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return out;
   }
 
   @Override

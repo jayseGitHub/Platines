@@ -2,10 +2,14 @@ package com.platines.desktop;
 
 import com.platines.core.LyricsRun;
 import com.platines.core.Progress;
+import com.platines.core.Track;
 import com.platines.core.analysis.AnalysisRun;
+import com.platines.core.tags.TagValues;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -44,6 +48,7 @@ public final class Jobs {
           });
   private final AtomicBoolean analysing = new AtomicBoolean();
   private final AtomicBoolean transcribing = new AtomicBoolean();
+  private final AtomicBoolean tagging = new AtomicBoolean();
   // Change à chaque arrêt : un travail d'avant l'arrêt ne doit pas repartir avec le suivant.
   private final AtomicInteger round = new AtomicInteger();
   private volatile LyricsWorker lyrics;
@@ -114,6 +119,44 @@ public final class Jobs {
     scan();
   }
 
+  public boolean tagging() {
+    return tagging.get();
+  }
+
+  public void stopTagging() {
+    tagging.set(false);
+  }
+
+  /**
+   * Écrit BPM, tonalité et volume dans les fichiers de ces morceaux, sauf ceux de {@code busy}. Sur
+   * le même fil que le scan : ils ne peuvent pas se croiser.
+   */
+  public void writeTags(List<Track> tracks, Set<Long> busy) {
+    if (!tagging.compareAndSet(false, true)) return;
+    submit(() -> runTags(tracks, busy));
+  }
+
+  private void runTags(List<Track> tracks, Set<Long> busy)
+      throws IOException, InterruptedException {
+    int[] count = new int[TagFile.Outcome.values().length];
+    try {
+      for (int i = 0; i < tracks.size() && tagging.get(); i++) {
+        Track t = tracks.get(i);
+        status.accept(new Progress.Tagging(i + 1, tracks.size(), t.title()));
+        Path file = root.resolve(t.path());
+        TagFile.Outcome done =
+            busy.contains(t.id()) ? TagFile.Outcome.SKIPPED : TagFile.write(file, TagValues.of(t));
+        if (done == TagFile.Outcome.WRITTEN)
+          store.fileRewritten(
+              t.path(), Files.size(file), Files.getLastModifiedTime(file).toMillis());
+        count[done.ordinal()]++;
+      }
+    } finally {
+      tagging.set(false);
+      status.accept(new Progress.Tagged(count[0], count[1], count[2], count[3]));
+    }
+  }
+
   /** Vrai tant que le bouton Analyser doit proposer d'arrêter. */
   public boolean running() {
     return LyricsWorker.available() ? transcribing.get() : analysing.get();
@@ -127,6 +170,7 @@ public final class Jobs {
   public void stop() {
     analysing.set(false);
     transcribing.set(false);
+    tagging.set(false);
     round.incrementAndGet();
     LyricsWorker worker = lyrics;
     if (worker != null) worker.close();

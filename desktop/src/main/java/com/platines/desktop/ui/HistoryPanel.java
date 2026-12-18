@@ -2,6 +2,7 @@ package com.platines.desktop.ui;
 
 import com.platines.core.HistoryEntry;
 import com.platines.core.Keys;
+import com.platines.core.Search;
 import com.platines.core.Session;
 import com.platines.core.Side;
 import com.platines.core.Store;
@@ -9,7 +10,6 @@ import com.platines.core.Track;
 import java.awt.BorderLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.text.Normalizer;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -64,13 +63,15 @@ final class HistoryPanel extends JPanel {
   private final TableRowSorter<Model> sorter = new TableRowSorter<>(model);
   private String query = "";
   private final Store store;
+  private final Search finder;
   private final Session session;
   final JPopupMenu menu = new JPopupMenu();
 
-  HistoryPanel(Session session, Store store, Consumer<Track> reveal) {
+  HistoryPanel(Session session, Store store, Search finder, Consumer<Track> reveal) {
     super(new BorderLayout());
     this.session = session;
     this.store = store;
+    this.finder = finder;
     table.setRowSorter(sorter);
     table.setRowHeight(22);
     table.setFillsViewportHeight(true);
@@ -227,25 +228,16 @@ final class HistoryPanel extends JPanel {
             table.convertRowIndexToView(i), table.convertRowIndexToView(i));
   }
 
-  private static String fold(String s) {
-    return Normalizer.normalize(s, Normalizer.Form.NFD)
-        .replaceAll("\\p{M}", "")
-        .toLowerCase(Locale.ROOT);
-  }
-
   /** La recherche de la barre : elle porte sur tout l'historique, qu'on charge donc en entier. */
   void setQuery(String text) {
     query = text.trim();
     if (!query.isEmpty()) loadAll();
-    String[] words = fold(query).split("\\s+");
+    var found = finder.matching(query);
     sorter.setRowFilter(
         new javax.swing.RowFilter<Model, Integer>() {
           @Override
           public boolean include(Entry<? extends Model, ? extends Integer> entry) {
-            Track t = model.rows.get(entry.getIdentifier()).track();
-            String text = fold(t.artist() + " " + t.title() + " " + t.album() + " " + t.path());
-            for (String w : words) if (!text.contains(w)) return false;
-            return true;
+            return found.test(model.rows.get(entry.getIdentifier()).track());
           }
         });
   }
