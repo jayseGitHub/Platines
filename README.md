@@ -168,7 +168,7 @@ les fichiers**. Platines ne le fait jamais de lui-même.
 
 ## Code
 
-- `core/` : mixer, fondus, files, comptage, analyse, routage des sorties, réglages. Java pur, sans
+- `core/` : mixer, fondus, files, comptage, analyse, routage des sorties, réglages, règles et notes du jeu (`core/game`). Java pur, sans
   Swing, JavaSound ni JDBC, pour être repris tel quel par Android. Aucun texte d'interface : les
   travaux de fond remontent des `Progress`. Schéma SQL dans `core/src/main/resources/schema.sql`.
 - `desktop/` : ffmpeg, JavaSound, sqlite-jdbc, parcours des dossiers, import Mixxx, interface Swing.
