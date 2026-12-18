@@ -55,7 +55,9 @@ public final class LyricsRun {
         progress.accept(new Progress.LyricsStopped(done, done + todo.size()));
         return;
       }
-      store.saveLyrics(next.id(), found);
+      // Saisies à la main pendant qu'on transcrivait : elles restent.
+      Lyrics now = store.lyrics(next.id());
+      if (now == null || !now.chosen()) store.saveLyrics(next.id(), found);
       spent += (System.nanoTime() - start) / 1e9;
       heard += next.duration();
       done++;

@@ -367,6 +367,7 @@ public class ButtonsTest {
                     "Choisir une base Mixxx…",
                     "Analyser (6)",
                     "Sorties audio…",
+                    "Quatre pistes…",
                     "Raccourcis clavier…",
                     "Langue / Language"),
                 all(app.menu, AbstractButton.class).stream()

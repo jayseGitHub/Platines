@@ -30,8 +30,6 @@ final class WaveView extends JPanel {
   // Même zoom pour les deux platines : on compare ce qu'on entend.
   private static volatile double span = 12;
   private static final double HEAD = 0.33;
-  // Une ligne finie reste affichée ce temps, en secondes.
-  private static final double LINGER = 2;
 
   private final Deck deck;
   private final WavePainter painter;
@@ -83,14 +81,9 @@ final class WaveView extends JPanel {
     return lyrics != null;
   }
 
-  /** La ligne chantée (ou rien pendant un passage instrumental) et celle qui vient. */
+  /** La ligne chantée et celle qui vient. */
   String[] sung(double position) {
-    if (lyrics == null || lyrics.lines().isEmpty()) return new String[] {"", ""};
-    int i = lyrics.lineAt(position);
-    var lines = lyrics.lines();
-    String now = i >= 0 && position <= lines.get(i).end() + LINGER ? lines.get(i).text() : "";
-    String next = i + 1 < lines.size() ? lines.get(i + 1).text() : "";
-    return new String[] {now, next};
+    return lyrics == null ? new String[] {"", ""} : lyrics.sung(position);
   }
 
   /** Position à l'écran : celle du moteur, prolongée au fil du temps entre deux tampons. */

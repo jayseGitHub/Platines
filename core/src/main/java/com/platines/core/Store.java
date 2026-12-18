@@ -46,6 +46,12 @@ public interface Store {
   /** Avis sur un morceau : 1 pouce en haut, -1 pouce en bas, 0 sans avis. */
   void setThumbs(long trackId, int thumbs);
 
+  /** Le meilleur score au jeu sur un morceau, à un niveau donné ; 0 s'il n'y en a pas. */
+  int record(long trackId, int level);
+
+  /** Garde ce score s'il dépasse le précédent. */
+  void saveRecord(long trackId, int level, int points, int combo);
+
   String setting(String key, String fallback);
 
   void setSetting(String key, String value);

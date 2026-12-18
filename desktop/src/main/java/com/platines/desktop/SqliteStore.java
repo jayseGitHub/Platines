@@ -167,7 +167,8 @@ public final class SqliteStore implements Store, AutoCloseable {
   void putFile(
       String path, long size, long mtime, String artist, String title, String album, double dur) {
     run(
-        "DELETE FROM lyrics WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)",
+        "DELETE FROM lyrics WHERE edited=0 AND hidden=0"
+            + " AND track_id IN (SELECT id FROM tracks WHERE path_key=?)",
         Track.key(path));
     run(
         "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
@@ -249,10 +250,16 @@ public final class SqliteStore implements Store, AutoCloseable {
 
   @Override
   public synchronized Lyrics lyrics(long trackId) {
-    try (PreparedStatement p = prep("SELECT failed,body FROM lyrics WHERE track_id=?", trackId);
+    try (PreparedStatement p =
+            prep("SELECT failed,body,edited,hidden FROM lyrics WHERE track_id=?", trackId);
         ResultSet r = p.executeQuery()) {
       if (!r.next()) return null;
-      return r.getInt(1) != 0 ? Lyrics.FAILED : Lyrics.decode(r.getString(2));
+      boolean failed = r.getInt(1) != 0;
+      return new Lyrics(
+          failed,
+          failed ? List.of() : Lyrics.decode(r.getString(2)).lines(),
+          r.getInt(3) != 0,
+          r.getInt(4) != 0);
     } catch (SQLException e) {
       throw new IllegalStateException(e);
     }
@@ -261,16 +268,19 @@ public final class SqliteStore implements Store, AutoCloseable {
   @Override
   public void saveLyrics(long trackId, Lyrics lyrics) {
     run(
-        "INSERT OR REPLACE INTO lyrics VALUES(?,?,?)",
+        "INSERT OR REPLACE INTO lyrics(track_id,failed,body,edited,hidden) VALUES(?,?,?,?,?)",
         trackId,
         lyrics.failed() ? 1 : 0,
-        lyrics.encode());
+        lyrics.encode(),
+        lyrics.edited() ? 1 : 0,
+        lyrics.hidden() ? 1 : 0);
   }
 
   @Override
   public synchronized Map<Long, String> lyricsTexts() {
     Map<Long, String> out = new HashMap<>();
-    try (PreparedStatement p = prep("SELECT track_id,body FROM lyrics WHERE failed=0");
+    try (PreparedStatement p =
+            prep("SELECT track_id,body FROM lyrics WHERE failed=0 AND hidden=0");
         ResultSet r = p.executeQuery()) {
       while (r.next()) out.put(r.getLong(1), Lyrics.decode(r.getString(2)).text());
     } catch (SQLException e) {
@@ -349,6 +359,29 @@ public final class SqliteStore implements Store, AutoCloseable {
   @Override
   public void setThumbs(long trackId, int thumbs) {
     run("UPDATE tracks SET thumbs=? WHERE id=?", thumbs, trackId);
+  }
+
+  @Override
+  public synchronized int record(long trackId, int level) {
+    try (PreparedStatement p =
+            prep("SELECT points FROM records WHERE track_id=? AND level=?", trackId, level);
+        ResultSet r = p.executeQuery()) {
+      return r.next() ? r.getInt(1) : 0;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void saveRecord(long trackId, int level, int points, int combo) {
+    run(
+        "INSERT INTO records(track_id,level,points,combo,day) VALUES(?,?,?,?,date('now'))"
+            + " ON CONFLICT(track_id,level) DO UPDATE SET points=excluded.points,"
+            + " combo=excluded.combo, day=excluded.day WHERE excluded.points > records.points",
+        trackId,
+        level,
+        points,
+        combo);
   }
 
   @Override

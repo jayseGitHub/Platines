@@ -55,6 +55,44 @@ public final class Ffmpeg implements Decoder {
     return p;
   }
 
+  /** Décode tout un fichier en mono à {@code rate} Hz et donne les échantillons un à un. */
+  static void mono(Path file, int rate, Sample sink) throws IOException {
+    Process p =
+        new ProcessBuilder(
+                List.of(
+                    System.getProperty("platines.ffmpeg", "ffmpeg"),
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-i",
+                    file.toString(),
+                    "-vn",
+                    "-f",
+                    "s16le",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    Integer.toString(rate),
+                    "-"))
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start();
+    running.add(p);
+    p.onExit().thenAccept(running::remove);
+    try (InputStream in = p.getInputStream()) {
+      byte[] buf = new byte[16384];
+      int n;
+      while ((n = in.readNBytes(buf, 0, buf.length)) >= 2)
+        for (int i = 0; i + 1 < n; i += 2)
+          sink.accept((short) ((buf[i] & 0xff) | buf[i + 1] << 8) / 32768f);
+    } finally {
+      p.destroyForcibly();
+    }
+  }
+
+  interface Sample {
+    void accept(float value);
+  }
+
   interface Sink {
     /** Reçoit {@code floats} échantillons entrelacés ; renvoie false pour arrêter. */
     boolean accept(float[] chunk, int floats) throws InterruptedException;

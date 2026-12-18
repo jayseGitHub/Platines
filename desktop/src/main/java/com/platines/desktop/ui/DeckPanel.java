@@ -216,6 +216,11 @@ final class DeckPanel extends JPanel {
     wave.repaint();
   }
 
+  /** On vient de les corriger. */
+  void lyricsChanged() {
+    if (shown != null) wave.setLyrics(store.lyrics(shown.id()));
+  }
+
   /** Les paroles ont pu être transcrites depuis le chargement du morceau. */
   void reloadLyrics() {
     if (shown != null && !wave.hasLyrics()) wave.setLyrics(store.lyrics(shown.id()));

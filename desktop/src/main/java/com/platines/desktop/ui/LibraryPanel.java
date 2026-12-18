@@ -79,6 +79,8 @@ final class LibraryPanel extends JPanel {
   }
 
   private final JMenuItem writeTags = new JMenuItem();
+  private final JMenuItem editLyrics = new JMenuItem(Texts.t("library.lyrics"));
+  java.util.function.Consumer<Track> lyricsOf;
   Tagger tagger;
 
   LibraryPanel(Mixer mixer, Session session, Store store) {
@@ -185,6 +187,13 @@ final class LibraryPanel extends JPanel {
     menu.addSeparator();
     TrackMenu.addThumbs(menu, session, this::selection, this::thumbsChanged);
     menu.addSeparator();
+    editLyrics.setName("editLyrics");
+    editLyrics.addActionListener(
+        e -> {
+          List<Track> s = selection();
+          if (!s.isEmpty()) lyricsOf.accept(s.get(0));
+        });
+    menu.add(editLyrics);
     writeTags.setName("writeTags");
     writeTags.addActionListener(e -> tagger.write(selection()));
     menu.add(writeTags);
@@ -206,6 +215,7 @@ final class LibraryPanel extends JPanel {
             if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
             if (table.getSelectedRowCount() > 0) {
               TrackMenu.showThumbs(menu, session, selection());
+              editLyrics.setEnabled(selection().size() == 1);
               writeTags.setText(
                   Texts.t(tagger.running() ? "library.stopTags" : "library.writeTags"));
               menu.show(table, e.getX(), e.getY());

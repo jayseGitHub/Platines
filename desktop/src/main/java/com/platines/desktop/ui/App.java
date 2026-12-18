@@ -14,6 +14,7 @@ import com.platines.desktop.Ffmpeg;
 import com.platines.desktop.Jobs;
 import com.platines.desktop.LyricsWorker;
 import com.platines.desktop.MixxxImport;
+import com.platines.desktop.SongMaps;
 import com.platines.desktop.SqliteStore;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -179,7 +180,10 @@ public final class App {
     Texts.use(language);
     store.setSetting("language", language);
     mixer.eject(mixer.preview());
+    boolean playingGame = game != null;
+    closeGame();
     build();
+    if (playingGame) openGame();
     if (lastProgress != null) status.setText(Texts.describe(lastProgress));
     if (!notice.getText().isEmpty()) notice.setText(Texts.t("outputs.skipped"));
   }
@@ -213,6 +217,7 @@ public final class App {
     rightQueue = new QueuePanel(Side.RIGHT, session);
     library = new LibraryPanel(mixer, session, store);
     library.tagger = tagger;
+    library.lyricsOf = this::editLyrics;
     history = library.history;
 
     JPanel content = new JPanel(new BorderLayout());
@@ -309,6 +314,10 @@ public final class App {
     menu.add(analyse);
     menu.addSeparator();
     menu.add(outputs);
+    JMenuItem play = new JMenuItem(Texts.t("menu.game"));
+    play.setToolTipText(Texts.tip("game"));
+    play.addActionListener(e -> openGame());
+    menu.add(play);
 
     JMenuItem keys = new JMenuItem(Texts.t("menu.shortcuts"));
     keys.setToolTipText(Texts.tip("shortcuts"));
@@ -466,10 +475,121 @@ public final class App {
       library.refreshHistory();
       left.reloadLyrics();
       right.reloadLyrics();
+      if (game != null) game.panel.reloadLyrics();
       jobs.want(wantedLyrics());
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();
     }
+  }
+
+  GameWindow game;
+
+  /** Ouvre « Quatre pistes », ou ramène sa fenêtre devant. */
+  private void openGame() {
+    if (game == null) game = gameWindow();
+    game.open();
+  }
+
+  /** La fenêtre du jeu, pas encore montrée. */
+  GameWindow gameWindow() {
+    ExecutorService worker =
+        Executors.newSingleThreadExecutor(
+            r -> {
+              Thread t = new Thread(r, "platines-jeu");
+              t.setDaemon(true);
+              t.setPriority(Thread.MIN_PRIORITY);
+              return t;
+            });
+    return new GameWindow(
+        store,
+        worker,
+        close ->
+            new GamePanel(
+                mixer,
+                session,
+                store,
+                t -> SongMaps.compute(root.resolve(t.path()), t.bpm()),
+                worker,
+                SwingUtilities::invokeLater,
+                engine::latency,
+                side -> (side == Side.LEFT ? left : right).press("play"),
+                close),
+        // L'évènement arrive plus tard : une autre fenêtre a pu être ouverte entre-temps.
+        window -> {
+          if (game == window) game = null;
+        });
+  }
+
+  private void closeGame() {
+    if (game != null) game.dispose();
+    game = null;
+  }
+
+  private javax.swing.JDialog lyricsWindow;
+  private LyricsEditor lyricsEditor;
+
+  private void editLyrics(Track t) {
+    if (lyricsWindow != null && !closeLyrics()) return;
+    lyricsEditor = lyricsEditor(t);
+    var window =
+        new javax.swing.JDialog(
+            frame, Texts.t("lyrics.title", t.artist(), t.title()), false /* non modale */);
+    lyricsWindow = window;
+    window.setContentPane(lyricsEditor);
+    window.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
+    window.addWindowListener(
+        new WindowAdapter() {
+          @Override
+          public void windowClosing(WindowEvent e) {
+            closeLyrics();
+          }
+        });
+    LyricsEditor shown = lyricsEditor;
+    Timer follow = new Timer(100, e -> shown.tick());
+    follow.start();
+    window.addWindowListener(
+        new WindowAdapter() {
+          @Override
+          public void windowClosed(WindowEvent e) {
+            follow.stop();
+          }
+        });
+    window.setSize(760, 540);
+    window.setLocationRelativeTo(frame);
+    window.setVisible(true);
+  }
+
+  LyricsEditor lyricsEditor(Track t) {
+    return new LyricsEditor(
+        t,
+        store.lyrics(t.id()),
+        mixer,
+        session,
+        LyricsWorker.available() ? (language, done) -> jobs.redo(t, language, done) : null,
+        lyrics -> {
+          store.saveLyrics(t.id(), lyrics);
+          left.lyricsChanged();
+          right.lyricsChanged();
+          if (game != null) game.panel.lyricsChanged();
+          background.execute(library::refreshLyrics);
+        },
+        this::closeLyrics);
+  }
+
+  /** Ferme la fenêtre des paroles ; faux si la personne préfère garder ses modifications. */
+  private boolean closeLyrics() {
+    if (lyricsWindow == null) return true;
+    if (lyricsEditor.dirty()
+        && JOptionPane.showConfirmDialog(
+                lyricsWindow,
+                Texts.t("lyrics.discard"),
+                lyricsWindow.getTitle(),
+                JOptionPane.OK_CANCEL_OPTION)
+            != JOptionPane.OK_OPTION) return false;
+    lyricsEditor.closed();
+    lyricsWindow.dispose();
+    lyricsWindow = null;
+    return true;
   }
 
   private final LibraryPanel.Tagger tagger =
@@ -521,6 +641,7 @@ public final class App {
   }
 
   private void shutdown() {
+    closeGame();
     save();
     store.setSetting("window", WindowPlace.encode(place, frame.getExtendedState()));
     jobs.stop();

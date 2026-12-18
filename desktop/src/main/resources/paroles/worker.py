@@ -1,6 +1,6 @@
 """Transcripteur de paroles de Platines (faster-whisper, CPU).
 
-Lit un chemin de morceau par ligne sur l'entrée ; répond des lignes « S<tab>début<tab>fin<tab>texte »
+Lit par ligne « langue<tab>chemin » sur l'entrée (langue vide = détectée) ; répond des lignes « S<tab>début<tab>fin<tab>texte »
 puis « OK », ou « ERR<tab>message ». Platines recopie ce fichier à côté du venv et l'y lance.
 """
 
@@ -71,13 +71,14 @@ def main():
     lower_priority()
     model = load()
     for request in sys.stdin:
-        path = request.rstrip("\n")
+        language, path = request.rstrip("\n").split("\t", 1)
         try:
-            # Sans le filtre de voix, qui efface le chant. La langue est détectée une fois,
-            # au début du morceau.
+            # Sans le filtre de voix, qui efface le chant. Sans langue imposée, elle est
+            # détectée une fois, au début du morceau.
             segments, _ = model.transcribe(
                 decode(path), vad_filter=False, condition_on_previous_text=False,
                 word_timestamps=True, beam_size=5,
+                language=language or None,
             )
             out = [
                 f"S\t{w[0].start:.2f}\t{w[-1].end:.2f}\t"

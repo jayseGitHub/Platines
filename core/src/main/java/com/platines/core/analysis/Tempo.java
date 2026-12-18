@@ -37,6 +37,11 @@ final class Tempo {
   }
 
   double bpm() {
+    return estimate(onset, count, frameRate);
+  }
+
+  /** Même estimation pour une enveloppe d'attaques calculée ailleurs ({@link NoteFinder}). */
+  static double estimate(float[] onset, int count, double frameRate) {
     int maxLag = (int) Math.ceil(frameRate * 60 / 55) * 4 + 2;
     if (count < maxLag * 2) return 0;
     // On retire la moyenne locale : ne restent que les attaques.

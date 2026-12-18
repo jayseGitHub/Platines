@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.0 — 2026-12-18
+
+- Quatre pistes : notes à maintenir, meilleur score gardé par morceau et par niveau, flammes quand
+  on enchaîne
+- Quatre pistes : chaque morceau est une manche, le score repart de zéro (il s'accumulait avant)
+- Quatre pistes : l'image ne tremble plus en pause, ni quand le bouton de latence apparaît
+
+## 0.14.0 — 2026-12-18
+
+- Menu ≡ → **Quatre pistes…** : un jeu de rythme dans sa propre fenêtre, qui suit la platine qu'on
+  entend (Auto DJ compris), avec trois niveaux, un fond animé et les paroles quand on les a
+
+## 0.13.0 — 2026-12-18
+
+- Clic droit → **Paroles…** : corriger, ajouter, supprimer des lignes en les écoutant, retranscrire
+  dans une langue choisie, ou masquer les paroles d'un morceau ; ces choix sont conservés
+
 ## 0.12.0 — 2026-12-18
 
 - La recherche (liste et historique) cherche aussi dans les paroles, sans les afficher

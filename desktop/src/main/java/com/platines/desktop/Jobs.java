@@ -1,5 +1,6 @@
 package com.platines.desktop;
 
+import com.platines.core.Lyrics;
 import com.platines.core.LyricsRun;
 import com.platines.core.Progress;
 import com.platines.core.Track;
@@ -8,8 +9,10 @@ import com.platines.core.tags.TagValues;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Deque;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -52,6 +55,11 @@ public final class Jobs {
   // Change à chaque arrêt : un travail d'avant l'arrêt ne doit pas repartir avec le suivant.
   private final AtomicInteger round = new AtomicInteger();
   private volatile LyricsWorker lyrics;
+  private final Deque<Redo> redos = new ConcurrentLinkedDeque<>();
+
+  /** Une retranscription demandée pour un morceau, dans une langue donnée. */
+  private record Redo(Track track, String language, Consumer<Lyrics> done) {}
+
   private volatile List<Long> wanted = List.of();
 
   public Jobs(SqliteStore store, Path root, Consumer<Progress> status, Runnable changed) {
@@ -157,6 +165,41 @@ public final class Jobs {
     }
   }
 
+  /**
+   * Retranscrit ce morceau ({@code language} vide : détectée). {@code done} reçoit le résultat, sur
+   * un fil de fond ; rien n'est enregistré. Passe avant le reste de la bibliothèque. Renvoie de
+   * quoi annuler tant que ça n'a pas commencé.
+   */
+  public Runnable redo(Track track, String language, Consumer<Lyrics> done) {
+    Redo redo = new Redo(track, language, done);
+    redos.add(redo);
+    // Si la bibliothèque est en cours, la demande passe entre deux morceaux ; sinon ce travail-ci
+    // la prend.
+    submit(
+        lyricist,
+        () -> {
+          if (redos.isEmpty()) return;
+          try (LyricsWorker worker = new LyricsWorker()) {
+            redoWith(worker);
+          }
+        });
+    return () -> redos.remove(redo);
+  }
+
+  private void redoWith(LyricsWorker worker) throws IOException {
+    for (Redo r = redos.poll(); r != null; r = redos.poll()) {
+      status.accept(new Progress.Transcribing(1, 1, r.track().title(), -1));
+      try {
+        r.done().accept(worker.transcribe(root.resolve(r.track().path()), r.language()));
+      } catch (IOException e) {
+        // Arrêt demandé : on la garde pour le travail suivant. Sinon c'est un échec.
+        if (worker.isClosed()) redos.addFirst(r);
+        else r.done().accept(Lyrics.FAILED);
+        throw e;
+      }
+    }
+  }
+
   /** Vrai tant que le bouton Analyser doit proposer d'arrêter. */
   public boolean running() {
     return LyricsWorker.available() ? transcribing.get() : analysing.get();
@@ -205,7 +248,10 @@ public final class Jobs {
       lyrics = worker;
       LyricsRun.run(
           store,
-          t -> worker.transcribe(root.resolve(t.path())),
+          t -> {
+            redoWith(worker);
+            return worker.transcribe(root.resolve(t.path()), "");
+          },
           () -> wanted,
           status,
           () -> transcribing.get() && mine == round.get(),

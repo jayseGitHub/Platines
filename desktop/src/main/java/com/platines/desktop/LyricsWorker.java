@@ -18,8 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * faster-whisper dans un processus Python qui garde son modèle chargé d'un morceau à l'autre. Il
- * reçoit un chemin par ligne et répond des lignes {@code S début fin texte}, puis {@code OK}, ou
- * {@code ERR message}. Python et ses paquets sont installés à part, dans {@link #home()}.
+ * reçoit par ligne une langue (vide : détectée) et un chemin, et répond des lignes {@code S début
+ * fin texte}, puis {@code OK}, ou {@code ERR message}. Python et ses paquets sont installés à part,
+ * dans {@link #home()}.
  */
 public final class LyricsWorker implements AutoCloseable {
   private static final Set<Process> running = ConcurrentHashMap.newKeySet();
@@ -50,10 +51,10 @@ public final class LyricsWorker implements AutoCloseable {
   }
 
   /** Les paroles du morceau ; {@link Lyrics#FAILED} s'il ne se laisse pas transcrire. */
-  Lyrics transcribe(Path file) throws IOException {
+  Lyrics transcribe(Path file, String language) throws IOException {
     start();
     try {
-      requests.write(file.toString() + "\n");
+      requests.write(language + "\t" + file + "\n");
       requests.flush();
       return read(answers);
     } catch (IOException e) {
@@ -77,7 +78,7 @@ public final class LyricsWorker implements AutoCloseable {
     throw new IOException("Le transcripteur s'est arrêté");
   }
 
-  private synchronized boolean isClosed() {
+  synchronized boolean isClosed() {
     return closed;
   }
 

@@ -108,6 +108,38 @@ uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.
 - Elles sont gardées dans la base de Platines ; un fichier modifié est retranscrit.
 - En cas de problème, voir `%LOCALAPPDATA%\Platines\paroles\worker.log`.
 
+## Corriger les paroles
+
+Clic droit sur un morceau de la liste : **Paroles…**.
+
+- Une ligne par vers ; un clic sur son heure la fait écouter sur la platine choisie (le morceau y est
+  chargé, sauf si la platine en joue un autre). L'écoute compte dans les lancements.
+- On corrige, supprime ou ajoute des lignes (à l'endroit qu'on écoute), puis **Enregistrer**.
+- **Refaire** retranscrit le morceau en français, en anglais ou en langue détectée ; le résultat
+  reste à enregistrer.
+- Des paroles corrigées à la main ou masquées ne sont plus effacées ni retranscrites, même si le
+  fichier change.
+
+## Quatre pistes
+
+Menu ≡ → **Quatre pistes…** ouvre un jeu de rythme dans sa propre fenêtre (à poser sur un second
+écran, par exemple). Il ne joue aucun son : il suit la platine qu'on entend et passe à l'autre
+quand Auto DJ enchaîne. Les paroles s'affichent quand le morceau en a.
+
+- `D` `F` `J` `K` : les quatre pistes, du grave à l'aigu. `Espace` : lecture ou pause de la platine
+  suivie. `Échap` : fermer. Ces touches agissent quand la fenêtre du jeu est devant.
+- **Niveau** : Facile, Moyen, Difficile (accords de deux notes).
+- **Notes à maintenir** : une note avec une traîne se garde enfoncée jusqu'au bout ; elle rapporte
+  100 points par seconde tenue.
+- **Score et record** : chaque morceau est une manche. Le meilleur score est gardé par morceau et
+  par niveau ; une manche jouée, même en partie, en jeu automatique ne compte pas.
+- **Flammes** : à partir de 10 notes d'affilée, et de plus en plus fortes à 20 et 30.
+- **Latence** : à augmenter si les frappes sont jugées en retard ; elle ne déplace que le jugement.
+  Après vingt frappes, un bouton propose la valeur.
+- Les notes sont tirées du son (attaques dans quatre bandes de fréquences, calées sur les temps),
+  sans modèle d'IA : environ 1,5 s par morceau. Elles sont recalculées à chaque ouverture, seuls les
+  records sont enregistrés.
+
 ## Écrire dans les fichiers
 
 Clic droit sur une sélection de la liste (Ctrl+A pour tout) : **Écrire BPM, tonalité et volume dans

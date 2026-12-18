@@ -79,4 +79,38 @@ public class LyricsTest {
                 new boolean[] {true}));
     assertTrue(store.lyricsDone().isEmpty());
   }
+
+  @Test
+  public void typedLinesAreTidiedUp() {
+    Lyrics tidy =
+        Lyrics.of(
+            List.of(
+                new Lyrics.Line(20, 30, "  trop   long  "),
+                new Lyrics.Line(10, 10, "ajoutée\tà la main"),
+                new Lyrics.Line(12, 14, "   "),
+                new Lyrics.Line(25, 27, "après")),
+            true,
+            false);
+    assertEquals(
+        List.of(
+            new Lyrics.Line(10, 14, "ajoutée à la main"),
+            new Lyrics.Line(20, 25, "trop long"),
+            new Lyrics.Line(25, 27, "après")),
+        tidy.lines());
+    assertTrue(tidy.chosen());
+  }
+
+  @Test
+  public void aTranscriptionNeverReplacesWhatWasTypedMeanwhile() throws Exception {
+    tracks(1);
+    Lyrics typed = Lyrics.of(words.lines(), true, false);
+    run(
+        t -> {
+          store.saveLyrics(1, typed);
+          return words;
+        },
+        List.of(),
+        new boolean[] {true});
+    assertEquals(typed, store.lyrics(1));
+  }
 }

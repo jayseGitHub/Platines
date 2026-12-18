@@ -30,6 +30,7 @@ public final class AudioEngine implements AutoCloseable {
   private final List<Sink> sinks = new ArrayList<>();
   private volatile boolean run;
   private Thread thread;
+  private Sink primary;
   private List<Problem> problems = List.of();
   private boolean defaultSkipped;
 
@@ -87,11 +88,12 @@ public final class AudioEngine implements AutoCloseable {
         errors.add(problem(o.device(), e));
       }
     }
-    Sink primary = sinks.stream().filter(s -> s.role != Role.CUE).findFirst().orElse(null);
+    Sink main = sinks.stream().filter(s -> s.role != Role.CUE).findFirst().orElse(null);
+    primary = main;
     // Les autres sorties principales passent par un tampon : on retarde la première d'autant, sinon
     // on les entend en écho l'une de l'autre.
-    if (primary != null && sinks.stream().filter(s -> s.role != Role.CUE).count() > 1)
-      primary.addDelay(RING_TARGET);
+    if (main != null && sinks.stream().filter(s -> s.role != Role.CUE).count() > 1)
+      main.addDelay(RING_TARGET);
     for (Side side : Side.values()) {
       String device = mixer.deck(side).route();
       if (device.isEmpty()) continue;
@@ -109,12 +111,25 @@ public final class AudioEngine implements AutoCloseable {
       sink.decks.add(side);
     }
     problems = errors;
-    for (Sink s : sinks) if (s != primary) s.startThread();
+    for (Sink s : sinks) if (s != main) s.startThread();
     run = true;
-    thread = new Thread(() -> loop(primary), "platines-mix");
+    thread = new Thread(() -> loop(main), "platines-mix");
     thread.setPriority(Thread.MAX_PRIORITY);
     thread.setDaemon(true);
     thread.start();
+  }
+
+  /**
+   * Secondes entre le moment où le mixer rend le son d'une platine et celui où il sort, d'après les
+   * tampons de sa sortie. Le retard propre au matériel n'y est pas. 0 sans sortie ouverte.
+   */
+  public synchronized double latency(Side side) {
+    Sink sink = sinks.stream().filter(s -> s.decks.contains(side)).findFirst().orElse(primary);
+    if (sink == null) return 0;
+    int queued = (sink.line.getBufferSize() - sink.line.available()) / 4;
+    queued += sink.delayLine.length / 2;
+    if (sink != primary) queued += RING_TARGET;
+    return (double) queued / Mixer.RATE;
   }
 
   public synchronized List<Problem> problems() {
@@ -189,6 +204,7 @@ public final class AudioEngine implements AutoCloseable {
     }
     for (Sink s : sinks) s.line.close();
     sinks.clear();
+    primary = null;
   }
 
   private static final class Sink {

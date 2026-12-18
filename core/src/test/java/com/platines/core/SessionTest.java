@@ -85,7 +85,7 @@ public class SessionTest {
       Map<Long, String> out = new HashMap<>();
       lyrics.forEach(
           (id, found) -> {
-            if (!found.failed()) out.put(id, found.text());
+            if (!found.failed() && !found.hidden()) out.put(id, found.text());
           });
       return out;
     }
@@ -117,6 +117,12 @@ public class SessionTest {
                       t.mixxxPlays(),
                       thumbs));
     }
+
+    public int record(long trackId, int level) {
+      return 0;
+    }
+
+    public void saveRecord(long trackId, int level, int points, int combo) {}
 
     final Map<String, String> settings = new HashMap<>();
 

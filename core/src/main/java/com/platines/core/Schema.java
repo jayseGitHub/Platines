@@ -13,7 +13,12 @@ public final class Schema {
       List.of(
           "ALTER TABLE tracks ADD COLUMN thumbs INTEGER NOT NULL DEFAULT 0",
           "CREATE TABLE lyrics (track_id INTEGER PRIMARY KEY REFERENCES tracks(id),"
-              + " failed INTEGER NOT NULL, body TEXT NOT NULL)");
+              + " failed INTEGER NOT NULL, body TEXT NOT NULL)",
+          "ALTER TABLE lyrics ADD COLUMN edited INTEGER NOT NULL DEFAULT 0",
+          "ALTER TABLE lyrics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
+          "CREATE TABLE records (track_id INTEGER NOT NULL REFERENCES tracks(id),"
+              + " level INTEGER NOT NULL, points INTEGER NOT NULL, combo INTEGER NOT NULL,"
+              + " day TEXT NOT NULL, PRIMARY KEY (track_id, level))");
 
   private Schema() {}
 }

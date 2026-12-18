@@ -46,4 +46,22 @@ public class LyricsStoreTest {
     assertEquals(Lyrics.FAILED, LyricsWorker.read(answers));
     assertThrows(IOException.class, () -> LyricsWorker.read(answers));
   }
+
+  @Test
+  public void correctedOrHiddenLyricsSurviveAFileChange() {
+    var db = tmp.getRoot().toPath().resolve("test.db");
+    List<Lyrics.Line> lines = List.of(new Lyrics.Line(1, 3, "corrigée"));
+    try (SqliteStore s = new SqliteStore(db)) {
+      s.putFile("a.mp3", 1, 1, "", "a", "", 60);
+      s.putFile("b.mp3", 1, 1, "", "b", "", 60);
+      long a = s.idOf("a.mp3"), b = s.idOf("b.mp3");
+      s.saveLyrics(a, new Lyrics(false, lines, true, false));
+      s.saveLyrics(b, new Lyrics(false, lines, false, true));
+      assertEquals(Set.of(a), s.lyricsTexts().keySet());
+      s.putFile("a.mp3", 2, 2, "", "a", "", 60);
+      s.putFile("b.mp3", 2, 2, "", "b", "", 60);
+      assertEquals(new Lyrics(false, lines, true, false), s.lyrics(a));
+      assertEquals(new Lyrics(false, lines, false, true), s.lyrics(b));
+    }
+  }
 }
