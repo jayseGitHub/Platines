@@ -107,6 +107,12 @@ uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.
   une autre langue peut ressortir traduit.
 - Elles sont gardées dans la base de Platines ; un fichier modifié est retranscrit.
 - En cas de problème, voir `%LOCALAPPDATA%\Platines\paroles\worker.log`.
+- Pour comparer vitesse et texte obtenu avec d'autres réglages (il refuse de démarrer tant que Platines
+  transcrit) :
+
+```powershell
+& "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.exe" tools\bench_paroles.py "morceau.mp3"
+```
 
 ## Corriger les paroles
 

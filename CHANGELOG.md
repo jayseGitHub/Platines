@@ -5,6 +5,7 @@
 - Moins de travail pendant la lecture : la bibliothèque n'est relue et réaffichée que si elle a
   changé (elle l'était chaque seconde), la vue d'ensemble de l'onde n'est dessinée qu'une fois
 - Analyse des morceaux un peu plus rapide, mêmes résultats
+- Construction avec Gradle 9.9.4 ; `tools/bench_paroles.py` compare des réglages de transcription
 
 ## 0.16.0 — 2026-12-18
 
