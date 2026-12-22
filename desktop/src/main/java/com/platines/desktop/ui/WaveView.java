@@ -16,6 +16,7 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.image.BufferedImage;
 import java.util.function.DoubleConsumer;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -208,6 +209,44 @@ final class WaveView extends JPanel {
   }
 
   private final class Overview extends JComponent {
+    // Le morceau entier ne change pas pendant la lecture : dessiné une fois, en clair et en
+    // assombri, puis recollé de part et d'autre de la tête.
+    private BufferedImage ahead, behind;
+    private byte[] drawn;
+    private double drawnScale;
+
+    private void whole(Graphics g, int w, int h, double px, double pos, double duration) {
+      double scale = ((Graphics2D) g).getTransform().getScaleX();
+      int iw = (int) Math.ceil(w * scale), ih = (int) Math.ceil(h * scale);
+      if (drawn != peaks
+          || drawnScale != scale
+          || ahead.getWidth() != iw
+          || ahead.getHeight() != ih) {
+        ahead = image(iw, ih, scale, w, h, px, -1, duration);
+        behind = image(iw, ih, scale, w, h, px, duration + 1, duration);
+        drawn = peaks;
+        drawnScale = scale;
+      }
+      int split = Math.max(0, Math.min(w, (int) Math.ceil(pos * px)));
+      Graphics left = g.create(0, 0, split, h), right = g.create(split, 0, w - split, h);
+      left.drawImage(behind, 0, 0, w, h, null);
+      right.drawImage(ahead, -split, 0, w, h, null);
+      left.dispose();
+      right.dispose();
+    }
+
+    private BufferedImage image(
+        int iw, int ih, double scale, int w, int h, double px, double head, double duration) {
+      BufferedImage img = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_RGB);
+      Graphics2D g = img.createGraphics();
+      g.scale(scale, scale);
+      g.setColor(WavePainter.BACKGROUND);
+      g.fillRect(0, 0, w, h);
+      painter.columns(g, peaks, w, h, 0, px, head, duration);
+      g.dispose();
+      return img;
+    }
+
     Overview() {
       setPreferredSize(new Dimension(400, 44));
       MouseAdapter mouse =
@@ -245,7 +284,7 @@ final class WaveView extends JPanel {
         g.setColor(painter.line());
         g.drawLine(0, h / 2, w, h / 2);
       } else {
-        painter.columns(g, peaks, w, h, 0, px, pos, t.duration());
+        whole(g, w, h, px, pos, t.duration());
       }
       int end = (int) (t.end() * px);
       g.setColor(new Color(255, 255, 255, 50));

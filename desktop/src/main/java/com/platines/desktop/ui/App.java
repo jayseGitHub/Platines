@@ -459,6 +459,8 @@ public final class App {
     analyse.setEnabled(todo > 0 || jobs.running());
   }
 
+  private long shownRevision = -1, shownMinute = -1;
+
   void tick() {
     long now = System.nanoTime();
     session.tick((now - lastTick) / 1e9);
@@ -469,13 +471,19 @@ public final class App {
     leftQueue.refresh();
     rightQueue.refresh();
     library.refresh();
-    // Les compteurs d'écoute changent rarement : une relecture par seconde suffit.
+    // Les compteurs d'écoute changent rarement : on regarde une fois par seconde s'ils ont bougé.
     if (++ticks % 30 == 0) {
-      library.setTracks(store.tracks());
-      library.refreshHistory();
-      left.reloadLyrics();
-      right.reloadLyrics();
-      if (game != null) game.panel.reloadLyrics();
+      long revision = store.revision(), minute = System.currentTimeMillis() / 60_000;
+      if (revision != shownRevision) library.setTracks(store.tracks());
+      // L'historique se relit aussi chaque minute : ses dates sont relatives au jour courant.
+      if (revision != shownRevision || minute != shownMinute) {
+        library.refreshHistory();
+        left.reloadLyrics();
+        right.reloadLyrics();
+        if (game != null) game.panel.reloadLyrics();
+      }
+      shownRevision = revision;
+      shownMinute = minute;
       jobs.want(wantedLyrics());
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();

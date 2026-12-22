@@ -22,6 +22,7 @@ final class WavePainter {
   static final Color HEAD = new Color(0xff8c1a);
 
   private final Color[] tones, played;
+  private int[] limits = new int[0];
 
   WavePainter(Side side) {
     tones = side == Side.LEFT ? PINKS : BLUES;
@@ -48,20 +49,23 @@ final class WavePainter {
       double head,
       double duration) {
     int mid = h / 2, bins = peaks.length / Waveform.BANDS;
-    for (int x = 0; x < w; x++) {
-      double a = t0 + x / pxPerSec, b = t0 + (x + 1) / pxPerSec;
-      if (b < 0 || a > duration) continue;
-      int from = Math.max(0, (int) Math.floor(a * Waveform.PER_SECOND));
-      int to = Math.min(bins, Math.max(from + 1, (int) Math.ceil(b * Waveform.PER_SECOND)));
-      Color[] set = a < head ? played : tones;
-      int limit = 255;
-      for (int band = 0; band < Waveform.BANDS; band++) {
+    if (limits.length < w) limits = new int[w];
+    java.util.Arrays.fill(limits, 0, w, 255);
+    // Couche par couche plutôt que colonne par colonne : changer de couleur coûte cher à Java2D.
+    for (int band = 0; band < Waveform.BANDS; band++) {
+      Color current = null;
+      for (int x = 0; x < w; x++) {
+        double a = t0 + x / pxPerSec, b = t0 + (x + 1) / pxPerSec;
+        if (b < 0 || a > duration) continue;
+        int from = Math.max(0, (int) Math.floor(a * Waveform.PER_SECOND));
+        int to = Math.min(bins, Math.max(from + 1, (int) Math.ceil(b * Waveform.PER_SECOND)));
         int p = 0;
         for (int i = from; i < to; i++) p = Math.max(p, peaks[i * Waveform.BANDS + band] & 0xff);
         // Une couche ne dépasse jamais celle qui est dessous.
-        limit = Math.min(limit, (int) (p * BOOST[band]));
-        int half = limit * (mid - 3) / 255;
-        g.setColor(set[band]);
+        limits[x] = Math.min(limits[x], (int) (p * BOOST[band]));
+        int half = limits[x] * (mid - 3) / 255;
+        Color tone = (a < head ? played : tones)[band];
+        if (tone != current) g.setColor(current = tone);
         g.drawLine(x, mid - half, x, mid + half);
       }
     }

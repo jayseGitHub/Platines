@@ -64,6 +64,27 @@ public class DesktopTest {
   }
 
   @Test
+  public void revisionMovesOnlyWhenTheLibraryViewWould() {
+    try (SqliteStore s = new SqliteStore(db())) {
+      s.putFile("a.mp3", 1, 1, "", "a", "", 60);
+      long id = s.idOf("a.mp3"), before = s.revision();
+      s.setSetting("crossfader", "0.5");
+      s.saveQueue(Side.LEFT, List.of(id));
+      s.saveWave(id, new byte[] {1});
+      s.saveRecord(id, 0, 10, 2);
+      assertEquals(before, s.revision());
+      long play = s.playStarted(id);
+      assertTrue(s.revision() > before);
+      before = s.revision();
+      s.playFinished(play, true);
+      assertTrue(s.revision() > before);
+      before = s.revision();
+      s.setThumbs(id, 1);
+      assertTrue(s.revision() > before);
+    }
+  }
+
+  @Test
   public void queueOrderSurvivesRestart() {
     long a, b;
     try (SqliteStore s = new SqliteStore(db())) {

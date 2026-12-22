@@ -27,6 +27,7 @@ import java.util.Set;
 
 public final class SqliteStore implements Store, AutoCloseable {
   private final Connection db;
+  private volatile long revision;
 
   public SqliteStore(Path file) {
     try {
@@ -64,7 +65,25 @@ public final class SqliteStore implements Store, AutoCloseable {
     return p;
   }
 
+  /**
+   * Change à chaque écriture qui touche ce que montre la bibliothèque (morceaux, écoutes, paroles)
+   * : l'interface ne relit la base que si ce nombre a bougé. Réglages, files et records n'y
+   * comptent pas : l'état des platines s'enregistre chaque seconde.
+   */
+  public long revision() {
+    return revision;
+  }
+
+  private static boolean shown(String sql) {
+    return !sql.startsWith("INSERT INTO settings")
+        && !sql.startsWith("INSERT INTO queue")
+        && !sql.startsWith("DELETE FROM queue")
+        && !sql.startsWith("INSERT INTO records")
+        && !sql.startsWith("UPDATE tracks SET wave");
+  }
+
   synchronized int run(String sql, Object... args) {
+    if (shown(sql)) revision++;
     try (PreparedStatement p = prep(sql, args)) {
       return p.executeUpdate();
     } catch (SQLException e) {

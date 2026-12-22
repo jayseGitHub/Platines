@@ -4,6 +4,7 @@ package com.platines.core.analysis;
 final class Fft {
   private final int n;
   private final double[] window, cos, sin, re, im;
+  private final int[] reversed;
 
   Fft(int n) {
     this.n = n;
@@ -12,6 +13,9 @@ final class Fft {
     sin = new double[n / 2];
     re = new double[n];
     im = new double[n];
+    reversed = new int[n];
+    int bits = Integer.numberOfTrailingZeros(n);
+    for (int i = 0; i < n; i++) reversed[i] = Integer.reverse(i) >>> (32 - bits);
     for (int i = 0; i < n; i++) window[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n);
     for (int i = 0; i < n / 2; i++) {
       cos[i] = Math.cos(2 * Math.PI * i / n);
@@ -21,9 +25,8 @@ final class Fft {
 
   /** Écrit les modules des n/2 premières raies du signal fenêtré dans {@code out}. */
   void magnitudes(float[] frame, float[] out) {
-    int bits = Integer.numberOfTrailingZeros(n);
     for (int i = 0; i < n; i++) {
-      int j = Integer.reverse(i) >>> (32 - bits);
+      int j = reversed[i];
       re[j] = frame[i] * window[i];
       im[j] = 0;
     }
@@ -40,6 +43,6 @@ final class Fft {
           im[a] += ti;
         }
     }
-    for (int i = 0; i < n / 2; i++) out[i] = (float) Math.hypot(re[i], im[i]);
+    for (int i = 0; i < n / 2; i++) out[i] = (float) Math.sqrt(re[i] * re[i] + im[i] * im[i]);
   }
 }
