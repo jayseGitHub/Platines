@@ -63,7 +63,7 @@ le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.t
   le moteur audio (courte coupure sur les deux platines).
 - Le menu **≡** en haut à gauche : ajouter un dossier ou des morceaux, chercher les nouveaux
   morceaux, importer depuis Mixxx (base trouvée seule, ou choisie à la main), analyse, sorties audio,
-  langue (français ou anglais ; au départ, celle de Windows).
+  langue (les 24 officielles de l'Union européenne ; au départ, celle de Windows, sinon l'anglais).
 - On peut aussi glisser des dossiers ou des morceaux depuis l'explorateur sur la fenêtre. Un dossier
   ajouté est rescanné à chaque lancement. Les chemins sont enregistrés relatifs à `Music` pour ce qui
   s'y trouve, complets pour le reste ; les fichiers ne sont pas copiés.
@@ -191,4 +191,4 @@ Les tests n'ouvrent aucune sortie audio. Deux outils en plus :
 
 - `Platines.bat --db <copie.db> --bench 30` compare l'analyse maison à celle de Mixxx.
 - `Platines.bat --db <copie.db> --shot <image.png>` dessine la fenêtre hors écran. À lancer sur une
-  copie de la base : la commande remplit les files. `--lang en` ou `--lang fr` force la langue.
+  copie de la base : la commande remplit les files. `--lang de` (ou un autre code de langue) force la langue.

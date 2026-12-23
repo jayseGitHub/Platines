@@ -180,6 +180,7 @@ final class WaveView extends JPanel {
     }
 
     private void centred(Graphics2D g, String text, Font font, Color color, int w, int y) {
+      font = Glyphs.fit(font, text);
       // Une ligne trop large rétrécit plutôt que d'être coupée.
       int wide = g.getFontMetrics(font).stringWidth(text);
       if (wide > w - 12) font = font.deriveFont(font.getSize2D() * (w - 12) / wide);

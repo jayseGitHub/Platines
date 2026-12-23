@@ -15,7 +15,7 @@ import java.util.Random;
 /**
  * {@code Platines} ouvre la fenêtre. Options : {@code --db fichier}, {@code --music dossier},
  * {@code --import}, {@code --scan}, {@code --bench n} (compare l'analyse maison à celle de Mixxx
- * sur n morceaux), {@code --shot fichier.png} (avec {@code --size 1366x768}), {@code --lang fr|en}
+ * sur n morceaux), {@code --shot fichier.png} (avec {@code --size 1366x768}), {@code --lang code}
  * (sans toucher au réglage).
  */
 public final class Main {

@@ -1,7 +1,15 @@
 # Changelog
 
-## Non publié
+## 0.17.0 — 2026-12-22
 
+- Interface dans les 24 langues officielles de l'Union européenne, au choix dans **≡ › Langue /
+  Language** ; au départ, celle de Windows si elle en fait partie, sinon l'anglais
+- Dans la liste, les colonnes étroites s'élargissent pour garder leur titre entier
+
+## 0.16.1 — 2026-12-22
+
+- Les écritures de l'Inde et le thaï s'affichent (liste, files, platines, paroles, éditeur, jeu) au
+  lieu de petits carrés : Platines prend pour eux les polices Nirmala UI et Leelawadee UI de Windows
 - Moins de travail pendant la lecture : la bibliothèque n'est relue et réaffichée que si elle a
   changé (elle l'était chaque seconde), la vue d'ensemble de l'onde n'est dessinée qu'une fois
 - Analyse des morceaux un peu plus rapide, mêmes résultats

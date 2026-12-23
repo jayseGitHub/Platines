@@ -1,6 +1,7 @@
 package com.platines.desktop.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,22 +13,34 @@ import java.util.regex.Pattern;
 import org.junit.Test;
 
 public class TextsTest {
-  private final ResourceBundle fr = Texts.bundle(Locale.FRENCH), en = Texts.bundle(Locale.ENGLISH);
+  private final ResourceBundle en = Texts.bundle(Locale.ENGLISH);
 
   @Test
-  public void bothLanguagesHaveTheSameKeys() {
-    assertEquals(new TreeSet<>(fr.keySet()), new TreeSet<>(en.keySet()));
+  public void everyLanguageHasTheSameKeys() {
+    for (String code : Texts.LANGUAGES)
+      assertEquals(code, new TreeSet<>(en.keySet()), new TreeSet<>(bundle(code).keySet()));
   }
 
   @Test
-  public void bothLanguagesExpectTheSameArguments() {
-    for (String key : fr.keySet())
-      assertEquals(key, placeholders(fr.getString(key)), placeholders(en.getString(key)));
+  public void everyLanguageExpectsTheSameArguments() {
+    for (String code : Texts.LANGUAGES) {
+      ResourceBundle other = bundle(code);
+      for (String key : en.keySet()) {
+        String text = other.getString(key);
+        assertEquals(code + " " + key, placeholders(en.getString(key)), placeholders(text));
+        assertFalse(code + " " + key, text.isBlank() || text.indexOf('�') >= 0);
+      }
+    }
   }
 
+  private static ResourceBundle bundle(String code) {
+    return Texts.bundle(Locale.forLanguageTag(code));
+  }
+
+  /** Tout ce que {@code String.format} lirait : un « % » mal écrit doit sauter aux yeux. */
   private static List<String> placeholders(String text) {
     List<String> out = new ArrayList<>();
-    Matcher m = Pattern.compile("%[sd]").matcher(text);
+    Matcher m = Pattern.compile("%(%|[sd]|.?)").matcher(text);
     while (m.find()) out.add(m.group());
     return out;
   }

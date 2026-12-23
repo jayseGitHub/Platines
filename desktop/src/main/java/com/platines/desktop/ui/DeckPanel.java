@@ -31,6 +31,7 @@ final class DeckPanel extends JPanel {
   private final Deck deck;
   private final WaveView wave;
   private final JLabel title = new JLabel(" "), artist = new JLabel(" ");
+  private final Font titleFont, artistFont;
   private final JLabel time = new JLabel(" "), info = new JLabel(" ");
   private final JButton play = IconButtons.plain(Pictos.Kind.PLAY, "play");
   private final JToggleButton cue = IconButtons.toggle(Pictos.Kind.HEADPHONES, "cue");
@@ -72,6 +73,8 @@ final class DeckPanel extends JPanel {
 
     title.setFont(title.getFont().deriveFont(Font.PLAIN, 17f));
     artist.setFont(artist.getFont().deriveFont(Font.PLAIN, 14f));
+    titleFont = title.getFont();
+    artistFont = artist.getFont();
     time.setFont(time.getFont().deriveFont(Font.PLAIN, 14f));
     info.setFont(info.getFont().deriveFont(Font.BOLD, 14f));
     time.setHorizontalAlignment(JLabel.RIGHT);
@@ -195,7 +198,9 @@ final class DeckPanel extends JPanel {
         info.setText(" ");
       } else {
         title.setText(t.title());
+        title.setFont(Glyphs.fit(titleFont, t.title()));
         artist.setText(t.artist().isEmpty() ? " " : t.artist());
+        artist.setFont(Glyphs.fit(artistFont, t.artist()));
         String bpm = t.bpm() > 0 ? String.format("%.0f BPM", t.bpm()) : "";
         info.setText((Keys.name(t.keyId()) + "   " + bpm).trim());
         loadPeaks(t);

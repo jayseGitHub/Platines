@@ -33,6 +33,16 @@ final class QueuePanel extends JPanel {
     setPreferredSize(new Dimension(250, 300));
     list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     list.setFixedCellHeight(22);
+    list.setCellRenderer(
+        new javax.swing.DefaultListCellRenderer() {
+          @Override
+          public java.awt.Component getListCellRendererComponent(
+              JList<?> l, Object value, int index, boolean selected, boolean focus) {
+            super.getListCellRendererComponent(l, value, index, selected, focus);
+            setFont(Glyphs.fit(l.getFont(), String.valueOf(value)));
+            return this;
+          }
+        });
     add(header, BorderLayout.NORTH);
     add(new JScrollPane(list), BorderLayout.CENTER);
     // Quatre pictos sur une ligne, à la largeur de la file.

@@ -62,6 +62,7 @@ public final class App {
           });
   private final JFrame frame = new JFrame("Platines");
   private final JLabel status = new JLabel(" ");
+  private java.awt.Font statusFont;
   private final JLabel notice = new JLabel();
   private JMenuItem analyse;
   final JPopupMenu menu = new JPopupMenu();
@@ -171,7 +172,14 @@ public final class App {
 
   private void show(Progress progress) {
     lastProgress = progress;
-    status.setText(Texts.describe(progress));
+    say(Texts.describe(progress));
+  }
+
+  /** Le message du haut peut citer un titre : il lui faut parfois une autre police. */
+  private void say(String text) {
+    if (statusFont == null) statusFont = status.getFont();
+    status.setFont(Glyphs.fit(statusFont, text));
+    status.setText(text);
   }
 
   /** Change la langue sans relancer : on refait les panneaux, le mixer et le son continuent. */
@@ -184,7 +192,7 @@ public final class App {
     closeGame();
     build();
     if (playingGame) openGame();
-    if (lastProgress != null) status.setText(Texts.describe(lastProgress));
+    if (lastProgress != null) say(Texts.describe(lastProgress));
     if (!notice.getText().isEmpty()) notice.setText(Texts.t("outputs.skipped"));
   }
 
@@ -287,8 +295,7 @@ public final class App {
     javax.swing.ButtonGroup oneLanguage = new javax.swing.ButtonGroup();
     for (String code : Texts.LANGUAGES) {
       JRadioButtonMenuItem choice =
-          new JRadioButtonMenuItem(
-              code.equals("fr") ? "Français" : "English", code.equals(Texts.language()));
+          new JRadioButtonMenuItem(Texts.name(code), code.equals(Texts.language()));
       choice.addActionListener(e -> setLanguage(code));
       oneLanguage.add(choice);
       languages.add(choice);

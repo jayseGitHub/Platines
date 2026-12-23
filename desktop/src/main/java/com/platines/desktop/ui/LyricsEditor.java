@@ -48,6 +48,7 @@ final class LyricsEditor extends JPanel {
     final double start, end;
     final JButton time;
     final JTextField text;
+    private final java.awt.Font plain;
     private Boolean marked;
 
     Row(Lyrics.Line line) {
@@ -60,6 +61,8 @@ final class LyricsEditor extends JPanel {
       time.setToolTipText(Texts.t("lyrics.listen"));
       time.addActionListener(e -> listenFrom(this));
       text = new JTextField(line.text());
+      plain = text.getFont();
+      refit();
       text.addFocusListener(
           new FocusAdapter() {
             @Override
@@ -72,14 +75,15 @@ final class LyricsEditor extends JPanel {
           .addDocumentListener(
               new DocumentListener() {
                 public void insertUpdate(DocumentEvent e) {
-                  typed();
+                  changedUpdate(e);
                 }
 
                 public void removeUpdate(DocumentEvent e) {
-                  typed();
+                  changedUpdate(e);
                 }
 
                 public void changedUpdate(DocumentEvent e) {
+                  refit();
                   typed();
                 }
               });
@@ -90,6 +94,11 @@ final class LyricsEditor extends JPanel {
       add(remove, BorderLayout.EAST);
       setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
       mark(false);
+    }
+
+    private void refit() {
+      java.awt.Font wanted = Glyphs.fit(plain, text.getText());
+      if (!wanted.equals(text.getFont())) text.setFont(wanted);
     }
 
     void mark(boolean on) {
@@ -185,10 +194,13 @@ final class LyricsEditor extends JPanel {
     JButton cancel = button("cancel");
     cancel.addActionListener(e -> onClose.run());
     save.addActionListener(e -> save());
-    JPanel first = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-    first.add(add);
+    // L'état sur la ligne la plus libre : à côté des boutons, une longue langue le faisait
+    // déborder.
+    JPanel first = new JPanel(new BorderLayout());
+    first.add(add, BorderLayout.WEST);
+    status.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6));
+    first.add(status, BorderLayout.EAST);
     JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-    right.add(status);
     right.add(cancel);
     right.add(save);
     JPanel last = new JPanel(new BorderLayout());

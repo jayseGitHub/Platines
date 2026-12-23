@@ -39,7 +39,6 @@ final class HistoryPanel extends JPanel {
   private static final String[] COLUMNS = {
     "artist", "title", "album", "key", "bpm", "duration", "fulls", "partials", "thumbs"
   };
-  private static final int[] WIDTHS = {160, 230, 160, 62, 48, 50, 62, 70, 42};
 
   /** Écoutes chargées d'un coup ; la suite vient en descendant dans la liste. */
   static int pageSize = 500;
@@ -59,6 +58,15 @@ final class HistoryPanel extends JPanel {
           return Texts.t("history.listened", date(entry.startedAt()))
               + (how.isEmpty() ? "" : " · " + how);
         }
+
+        @Override
+        public java.awt.Component prepareRenderer(
+            javax.swing.table.TableCellRenderer renderer, int row, int column) {
+          java.awt.Component c = super.prepareRenderer(renderer, row, column);
+          if (getValueAt(row, column) instanceof String text)
+            c.setFont(Glyphs.fit(getFont(), text));
+          return c;
+        }
       };
   private final TableRowSorter<Model> sorter = new TableRowSorter<>(model);
   private String query = "";
@@ -75,8 +83,7 @@ final class HistoryPanel extends JPanel {
     table.setRowSorter(sorter);
     table.setRowHeight(22);
     table.setFillsViewportHeight(true);
-    for (int i = 0; i < WIDTHS.length; i++)
-      table.getColumnModel().getColumn(i).setPreferredWidth(WIDTHS[i]);
+    LibraryPanel.sizeColumns(table);
     table
         .getColumnModel()
         .getColumn(5)

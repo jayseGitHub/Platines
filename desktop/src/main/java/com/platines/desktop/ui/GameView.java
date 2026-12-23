@@ -329,9 +329,11 @@ final class GameView extends JComponent {
     if (!words) return;
     String[] sung = scene.lyrics.sung(scene.time);
     g.setFont(getFont().deriveFont(Font.BOLD, 30f));
-    shadowed(g, sung[0], w / 2.0, h * 0.17 + 14, w - 40, Color.WHITE);
+    // Dans une fenêtre basse, les paroles restent sous le titre.
+    double line = Math.max(h * 0.17 + 14, 128);
+    shadowed(g, sung[0], w / 2.0, line, w - 40, Color.WHITE);
     g.setFont(getFont().deriveFont(Font.PLAIN, 17f));
-    shadowed(g, sung[1], w / 2.0, h * 0.17 + 46, w - 40, new Color(0x9fa5c9));
+    shadowed(g, sung[1], w / 2.0, line + 32, w - 40, new Color(0x9fa5c9));
   }
 
   private void message(Graphics2D g, int w, int h) {
@@ -356,14 +358,15 @@ final class GameView extends JComponent {
 
   /** Un texte trop large rétrécit plutôt que d'être coupé. */
   private static void centred(Graphics2D g, String text, double cx, double y, double room) {
-    Font font = g.getFont();
+    Font before = g.getFont(), font = Glyphs.fit(before, text);
+    g.setFont(font);
     int wide = g.getFontMetrics().stringWidth(text);
     if (wide > room) {
       g.setFont(font.deriveFont((float) (font.getSize2D() * room / wide)));
       wide = g.getFontMetrics().stringWidth(text);
     }
     g.drawString(text, (float) (cx - wide / 2.0), (float) y);
-    g.setFont(font);
+    g.setFont(before);
   }
 
   /** 0 à 3 : un cran de flammes par cran du multiplicateur. */

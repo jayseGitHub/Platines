@@ -104,7 +104,7 @@ tasks.register('pcImage', Exec) {
     def ops = objects.newInstance(FsOps)
     doFirst { ops.fs.delete { delete dest } } // jpackage refuse un dossier existant
     executable "${System.getProperty('java.home')}/bin/jpackage"
-    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.16.0',
+    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.17.0',
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),
             '--java-options', '--enable-native-access=ALL-UNNAMED',

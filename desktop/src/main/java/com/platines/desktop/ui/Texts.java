@@ -2,15 +2,34 @@ package com.platines.desktop.ui;
 
 import com.platines.core.Progress;
 import com.platines.desktop.UserException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import javax.swing.JComponent;
 import javax.swing.UIManager;
 
-/** Tous les textes de l'interface, en français ou en anglais ({@code i18n/messages_*}). */
+/** Tous les textes de l'interface, dans les langues de l'Union européenne ({@code i18n/*}). */
 public final class Texts {
-  public static final List<String> LANGUAGES = List.of("fr", "en");
+  /**
+   * Les langues proposées, dans l'ordre du menu (celui des institutions européennes), chacune sous
+   * son propre nom. Écrit ici : le Java embarqué dans l'exe n'a pas ces noms.
+   */
+  private static final Map<String, String> NAMES = new LinkedHashMap<>();
+
+  static {
+    String[] pairs = {
+      "bg", "Български", "es", "Español", "cs", "Čeština", "da", "Dansk", "de", "Deutsch",
+      "et", "Eesti", "el", "Ελληνικά", "en", "English", "fr", "Français", "ga", "Gaeilge",
+      "hr", "Hrvatski", "it", "Italiano", "lv", "Latviešu", "lt", "Lietuvių", "hu", "Magyar",
+      "mt", "Malti", "nl", "Nederlands", "pl", "Polski", "pt", "Português", "ro", "Română",
+      "sk", "Slovenčina", "sl", "Slovenščina", "fi", "Suomi", "sv", "Svenska"
+    };
+    for (int i = 0; i < pairs.length; i += 2) NAMES.put(pairs[i], pairs[i + 1]);
+  }
+
+  public static final List<String> LANGUAGES = List.copyOf(NAMES.keySet());
 
   private static String language;
   private static ResourceBundle bundle;
@@ -21,9 +40,15 @@ public final class Texts {
 
   private Texts() {}
 
-  /** Français sur un système en français, anglais partout ailleurs. */
+  /** Celle du système si elle est proposée, sinon l'anglais. */
   public static String systemLanguage() {
-    return Locale.getDefault().getLanguage().equals("fr") ? "fr" : "en";
+    String system = Locale.getDefault().getLanguage();
+    return LANGUAGES.contains(system) ? system : "en";
+  }
+
+  /** Le nom d'une langue, écrit dans cette langue. */
+  static String name(String code) {
+    return NAMES.get(code);
   }
 
   public static String language() {

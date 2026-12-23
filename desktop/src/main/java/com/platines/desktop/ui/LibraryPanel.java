@@ -41,6 +41,25 @@ final class LibraryPanel extends JPanel {
   };
   private static final int[] WIDTHS = {160, 230, 160, 62, 48, 50, 62, 70, 42};
 
+  /**
+   * Artiste, titre et album absorbent le manque de place ; les colonnes étroites gardent leur titre
+   * entier, plus ou moins long selon la langue.
+   */
+  static void sizeColumns(JTable table) {
+    for (int i = 0; i < WIDTHS.length; i++) {
+      var column = table.getColumnModel().getColumn(i);
+      int header =
+          table
+              .getTableHeader()
+              .getDefaultRenderer()
+              .getTableCellRendererComponent(table, column.getHeaderValue(), false, false, -1, i)
+              .getPreferredSize()
+              .width;
+      if (i > 2) column.setMinWidth(header);
+      column.setPreferredWidth(Math.max(WIDTHS[i], header));
+    }
+  }
+
   private final Model model = new Model();
   private final JTable table =
       new JTable(model) {
@@ -48,6 +67,15 @@ final class LibraryPanel extends JPanel {
         public String getToolTipText(MouseEvent e) {
           int row = rowAtPoint(e.getPoint());
           return row < 0 ? null : model.rows.get(convertRowIndexToModel(row)).path();
+        }
+
+        @Override
+        public java.awt.Component prepareRenderer(
+            javax.swing.table.TableCellRenderer renderer, int row, int column) {
+          java.awt.Component c = super.prepareRenderer(renderer, row, column);
+          if (getValueAt(row, column) instanceof String text)
+            c.setFont(Glyphs.fit(getFont(), text));
+          return c;
         }
       };
   private final TableRowSorter<Model> sorter = new TableRowSorter<>(model);
@@ -104,8 +132,7 @@ final class LibraryPanel extends JPanel {
     table.setRowSorter(sorter);
     table.setRowHeight(22);
     table.setFillsViewportHeight(true);
-    for (int i = 0; i < WIDTHS.length; i++)
-      table.getColumnModel().getColumn(i).setPreferredWidth(WIDTHS[i]);
+    sizeColumns(table);
     table
         .getColumnModel()
         .getColumn(5)
