@@ -1,5 +1,8 @@
 # Platines
 
+> **Où c'est** (hors git) : à lancer `dist/release/windows/Platines/Platines.exe` · à installer `dist/debug/android/Platines-debug.apk` · images `captures/` · jetable `build/`.
+> Refaire : `.\gradlew :desktop:pcZip :app:assembleDebug`.
+
 Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
 automatique, plusieurs sorties audio. PC d'abord (Java 21 + Swing), Android ensuite sur le même
 `core`.
@@ -28,8 +31,8 @@ Java et ffmpeg inclus, rien à installer sur le PC de destination :
 .\gradlew :desktop:pcZip
 ```
 
-Résultat : `desktop\build\pc\Platines-windows.zip` (environ 115 Mo) à dézipper n'importe où, et la
-version déjà dézippée dans `desktop\build\pc-image\Platines\Platines.exe`. ffmpeg est copié depuis
+Résultat : `dist\release\Platines-windows.zip` (environ 115 Mo) à dézipper n'importe où, et la
+version déjà dézippée dans `dist\release\windows\Platines\Platines.exe`. ffmpeg est copié depuis
 le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.txt`.
 
 ## Utiliser

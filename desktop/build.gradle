@@ -90,8 +90,11 @@ tasks.register('pcInput', Sync) {
 abstract class FsOps {
     @Inject abstract FileSystemOperations getFs()
 }
-// -PpcDir=<nom> : construire ailleurs, par exemple pendant que Platines.exe tourne (il verrouille pc-image).
-def pcImageDir = layout.buildDirectory.dir(providers.gradleProperty('pcDir').getOrElse('pc-image'))
+// Dans dist/release/windows/Platines, comme tous les projets.
+// -PpcDir=<nom> : dans desktop/build/<nom>, par exemple pendant que Platines.exe tourne.
+def pcImageDir = providers.gradleProperty('pcDir').isPresent()
+        ? layout.buildDirectory.dir(providers.gradleProperty('pcDir').get()).get().asFile
+        : rootProject.file('dist/release/windows')
 tasks.register('pcImage', Exec) {
     group = 'distribution'
     description = 'Platines.exe autonome (jpackage, Java réduit et ffmpeg inclus), Windows seulement'
@@ -99,10 +102,17 @@ tasks.register('pcImage', Exec) {
     dependsOn 'pcInput'
     def input = layout.buildDirectory.dir('pc-input')
     inputs.dir(input)
-    outputs.dir(pcImageDir)
-    def dest = pcImageDir.get().asFile
+    def dest = pcImageDir
+    def image = new File(dest, 'Platines')
+    outputs.dir(image)
     def ops = objects.newInstance(FsOps)
-    doFirst { ops.fs.delete { delete dest } } // jpackage refuse un dossier existant
+    doFirst {
+        // Un exe en marche ne se remplace pas : l'effacer à moitié le casserait.
+        if (ProcessHandle.allProcesses().anyMatch { it.info().command().orElse('').startsWith(image.path) }) {
+            throw new GradleException("Platines est ouvert : le fermer d'abord.")
+        }
+        ops.fs.delete { delete image } // jpackage refuse un dossier existant
+    }
     executable "${System.getProperty('java.home')}/bin/jpackage"
     args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.17.0',
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
@@ -116,10 +126,10 @@ tasks.register('pcImage', Exec) {
 
 tasks.register('pcZip', Zip) {
     group = 'distribution'
-    description = 'desktop/build/pc/Platines-windows.zip'
+    description = 'dist/release/Platines-windows.zip'
     onlyIf { isWindows }
     dependsOn 'pcImage'
-    from pcImageDir
+    from(pcImageDir) { include 'Platines/**' }
     archiveFileName = 'Platines-windows.zip'
-    destinationDirectory = layout.buildDirectory.dir('pc')
+    destinationDirectory = rootProject.file('dist/release')
 }

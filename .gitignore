@@ -4,3 +4,7 @@ captures/
 *.db
 bin/
 __pycache__/
+
+# Sorties, mêmes dossiers dans tous les projets
+/dist/
+/travail/
