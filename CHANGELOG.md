@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.18.0 — 2026-12-22
+
+- **Version Android** (`app`, Android 11 et plus), en portrait : deux platines l'une au-dessus de
+  l'autre, crossfader, Auto DJ, files, bibliothèque du téléphone (recherche, mélange, pouces),
+  lecture écran éteint, dans les 24 langues
+- **Quatre pistes au doigt** : un doigt par colonne, notes à maintenir, flammes, records, latence
+- Sans les fonctions d'analyse sur le téléphone : ni BPM, ni tonalité, ni volume, ni paroles
+- PC : le clic droit de l'historique a les mêmes entrées que celui de la liste (scinder en deux,
+  paroles, écriture dans les fichiers)
+- PC : les flammes de « Quatre pistes » sont celles d'Android, des halos dont les lumières
+  s'additionnent
+- La logique du jeu et les flammes passent dans `core` (`FourLanes`, `Flames`), partagées par le PC
+  et le téléphone
+
 ## 0.17.0 — 2026-12-22
 
 - Interface dans les 24 langues officielles de l'Union européenne, au choix dans **≡ › Langue /

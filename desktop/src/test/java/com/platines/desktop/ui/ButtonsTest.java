@@ -687,7 +687,7 @@ public class ButtonsTest {
           assertEquals(1, session.thumbs(tracks.get(3)));
           assertEquals(1, store.tracks().get(2).thumbs());
           // Le menu coche ce que toute la sélection a déjà ; recliquer retire.
-          TrackMenu.showThumbs(app.library.menu, session, List.of(tracks.get(2), tracks.get(3)));
+          TrackMenu.show(app.library.menu, session, List.of(tracks.get(2), tracks.get(3)), false);
           assertTrue(
               ((javax.swing.JCheckBoxMenuItem) button(app.library.menu, "Pouce en haut"))
                   .isSelected());
@@ -738,6 +738,27 @@ public class ButtonsTest {
           assertEquals("t2", list.getValueAt(list.getSelectedRow(), 1));
           assertTrue(button(app.library, "order").isEnabled());
         });
+  }
+
+  @Test
+  public void historyOffersEverythingTheLibraryDoes() throws Exception {
+    edt(
+        () -> {
+          List<String> library = entries(app.library.menu);
+          List<String> history = entries(app.history.menu);
+          assertEquals(library, history.subList(0, library.size()));
+          assertEquals(
+              List.of("Montrer dans la bibliothèque"),
+              history.subList(library.size(), history.size()));
+        });
+  }
+
+  /** Les textes des entrées, sans les séparateurs. */
+  private static List<String> entries(javax.swing.JPopupMenu menu) {
+    return java.util.Arrays.stream(menu.getComponents())
+        .filter(c -> c instanceof AbstractButton)
+        .map(c -> ((AbstractButton) c).getText())
+        .toList();
   }
 
   @Test

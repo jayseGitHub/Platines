@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Platines" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#3d7dff</item>
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+    <color name="background">#1e1f22</color>
+</resources>

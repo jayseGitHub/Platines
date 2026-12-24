@@ -98,7 +98,7 @@ public class GlyphsTest {
               save(app.left.getParent().getParent().getParent(), 1400, 830, shots, "ecritures.png");
               LyricsEditor editor = app.lyricsEditor(tracks.get(0));
               save(editor, 760, 300, shots, "ecritures-editeur.png");
-              GameView.Scene scene = new GameView.Scene();
+              var scene = new com.platines.core.game.Scene();
               scene.track = tracks.get(1);
               scene.score = new com.platines.core.game.Score();
               scene.lyrics = store.lyrics(tracks.get(1).id());

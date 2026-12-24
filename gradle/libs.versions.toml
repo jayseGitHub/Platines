@@ -1,4 +1,8 @@
 [versions]
+agp = "9.5.3"
+compileSdk = "36"
+minSdk = "30"
+targetSdk = "36"
 junit = "4.13.2"
 spotless = "7.0.4"
 sqlite = "3.50.3.0"
@@ -10,4 +14,5 @@ sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlit
 flatlaf = { group = "com.formdev", name = "flatlaf", version.ref = "flatlaf" }
 
 [plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

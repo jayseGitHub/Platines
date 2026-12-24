@@ -1,13 +1,15 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
+        google()
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
     repositories {
+        google()
         mavenCentral()
     }
 }
 rootProject.name = 'Platines'
-include 'core', 'desktop'
+include 'core', 'desktop', 'app'

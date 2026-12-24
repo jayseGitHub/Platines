@@ -4,7 +4,7 @@
 > Refaire : `.\gradlew :desktop:pcZip :app:assembleDebug`.
 
 Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
-automatique, plusieurs sorties audio. PC d'abord (Java 21 + Swing), Android ensuite sur le même
+automatique, plusieurs sorties audio. Sur PC (Java 21 + Swing) et sur Android, avec le même
 `core`.
 
 ## Lancer
@@ -151,6 +151,36 @@ quand Auto DJ enchaîne. Les paroles s'affichent quand le morceau en a.
 - Les notes sont tirées du son (attaques dans quatre bandes de fréquences, calées sur les temps),
   sans modèle d'IA : environ 1,5 s par morceau. Elles sont recalculées à chaque ouverture, seuls les
   records sont enregistrés.
+
+## Android
+
+```powershell
+.\gradlew :app:assembleDebug
+```
+
+```powershell
+adb install -r dist\debug\android\Platines-debug.apk
+```
+
+Android 11 ou plus, en portrait. Au premier lancement, autoriser l'accès à la musique : tout ce
+qu'Android recense est listé, plus les fichiers posés dans
+`Android/data/com.platines/files/Music`.
+
+- **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. Toucher l'onde déplace
+  la lecture ; le bouton **File** montre la file du côté.
+- **Morceaux** : ◀ ▶ ajoutent à la file de gauche ou de droite, toucher la ligne permet aussi de
+  charger ou de noter. Le mélange s'annule par un appui long.
+- **Quatre pistes** : plein écran, un doigt par colonne sur le bas de l'écran. Toucher l'écran
+  relance après une pause. Niveau, jeu automatique, fond et latence sous le bouton des réglages.
+- La musique continue écran éteint ou application quittée (notification), se coupe quand le casque
+  est débranché et laisse la place à un appel.
+
+Absent sur le téléphone : l'analyse (BPM, tonalité, volume, paroles), l'import de Mixxx, l'écriture
+dans les fichiers, le casque en préécoute et les sorties multiples. Les notes du jeu et l'onde sont
+calculées à la demande, pour les morceaux de moins d'une heure.
+
+Essayer depuis le PC : `python tools/android.py ../Platines on` dans `android-kit` (port 8783,
+routes dans `app/src/debug/java/com/platines/android/DebugApi.java`).
 
 ## Écrire dans les fichiers
 

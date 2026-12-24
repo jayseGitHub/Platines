@@ -20,7 +20,6 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
@@ -106,8 +105,6 @@ final class LibraryPanel extends JPanel {
     void write(List<Track> tracks);
   }
 
-  private final JMenuItem writeTags = new JMenuItem();
-  private final JMenuItem editLyrics = new JMenuItem(Texts.t("library.lyrics"));
   java.util.function.Consumer<Track> lyricsOf;
   Tagger tagger;
 
@@ -126,7 +123,9 @@ final class LibraryPanel extends JPanel {
             track -> {
               showHistory(false);
               reveal(track);
-            });
+            },
+            track -> lyricsOf.accept(track),
+            () -> tagger);
     readOrder();
     setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
     table.setRowSorter(sorter);
@@ -205,25 +204,13 @@ final class LibraryPanel extends JPanel {
     center.add(history, "history");
     add(center, BorderLayout.CENTER);
 
-    menu.add(item(Texts.t("library.loadLeft"), () -> load(session, Side.LEFT)));
-    menu.add(item(Texts.t("library.loadRight"), () -> load(session, Side.RIGHT)));
-    menu.addSeparator();
-    menu.add(item(Texts.t("library.queueLeft"), () -> session.enqueue(Side.LEFT, selection())));
-    menu.add(item(Texts.t("library.queueRight"), () -> session.enqueue(Side.RIGHT, selection())));
-    menu.add(item(Texts.t("library.splitSelection"), () -> session.split(selection())));
-    menu.addSeparator();
-    TrackMenu.addThumbs(menu, session, this::selection, this::thumbsChanged);
-    menu.addSeparator();
-    editLyrics.setName("editLyrics");
-    editLyrics.addActionListener(
-        e -> {
-          List<Track> s = selection();
-          if (!s.isEmpty()) lyricsOf.accept(s.get(0));
-        });
-    menu.add(editLyrics);
-    writeTags.setName("writeTags");
-    writeTags.addActionListener(e -> tagger.write(selection()));
-    menu.add(writeTags);
+    TrackMenu.fill(
+        menu,
+        session,
+        this::selection,
+        this::thumbsChanged,
+        track -> lyricsOf.accept(track),
+        () -> tagger);
     table.addMouseListener(
         new MouseAdapter() {
           @Override
@@ -241,10 +228,7 @@ final class LibraryPanel extends JPanel {
             int row = table.rowAtPoint(e.getPoint());
             if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
             if (table.getSelectedRowCount() > 0) {
-              TrackMenu.showThumbs(menu, session, selection());
-              editLyrics.setEnabled(selection().size() == 1);
-              writeTags.setText(
-                  Texts.t(tagger.running() ? "library.stopTags" : "library.writeTags"));
+              TrackMenu.show(menu, session, selection(), tagger.running());
               menu.show(table, e.getX(), e.getY());
             }
           }
@@ -314,17 +298,6 @@ final class LibraryPanel extends JPanel {
     i.setName(id);
     i.addActionListener(e -> reorder(shuffle));
     return i;
-  }
-
-  private JMenuItem item(String text, Runnable action) {
-    JMenuItem i = new JMenuItem(text);
-    i.addActionListener(e -> action.run());
-    return i;
-  }
-
-  private void load(Session session, Side side) {
-    List<Track> s = selection();
-    if (!s.isEmpty()) session.load(side, s.get(0));
   }
 
   private void preview() {

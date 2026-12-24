@@ -1,9 +1,9 @@
 package com.platines.desktop.ui;
 
-import com.platines.core.Lyrics;
 import com.platines.core.Track;
+import com.platines.core.game.Flames;
 import com.platines.core.game.Game;
-import com.platines.core.game.Score;
+import com.platines.core.game.Scene;
 import com.platines.core.game.SongMap;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
@@ -21,27 +21,6 @@ import javax.swing.JComponent;
 
 /** Dessine le jeu : un fond qui suit la musique, les quatre pistes, les notes et les paroles. */
 final class GameView extends JComponent {
-  /** Ce qu'il y a à montrer, fourni à chaque image par {@link GamePanel}. */
-  static final class Scene {
-    Track track;
-    SongMap map;
-    Game game;
-    Score score;
-    SongMap.Difficulty level = SongMap.Difficulty.NORMAL;
-    Lyrics lyrics;
-    double time;
-    boolean playing, backdrop = true, auto;
-    String verdict = "";
-    long verdictAt;
-    // Le meilleur score d'avant la manche, et l'annonce de la manche qui vient de finir.
-    int record;
-    String banner = "";
-    long bannerAt;
-    final long[] flashes = new long[4];
-    final boolean[] held = new boolean[4];
-    long now = System.nanoTime();
-  }
-
   private static final Color[] COLORS = {
     new Color(0x5ce1e6), new Color(0xb388ff), new Color(0xff6fae), new Color(0xffc857)
   };
@@ -53,6 +32,7 @@ final class GameView extends JComponent {
   private final float[][] stars = new float[140][3];
   private BufferedImage sky;
   private final Flames flames = new Flames();
+  private final Glow glow = new Glow();
 
   GameView(Scene scene) {
     this.scene = scene;
@@ -196,7 +176,8 @@ final class GameView extends JComponent {
     g.setStroke(new BasicStroke(1));
     g.setColor(new Color(160, 170, 230, 76));
     for (int i = 0; i <= 4; i++) line(g, p.x(i, 1), p.y(1), p.x(i, -0.12), p.y(-0.12));
-    flames.paint(g, scene, p);
+    flames.step(scene, p, (float) (lane / 96));
+    glow.paint(g, flames, w, getHeight());
 
     double travel = scene.level.travel();
     if (scene.map != null && scene.game != null) {
@@ -310,7 +291,7 @@ final class GameView extends JComponent {
     g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
     String combo = Texts.t("game.combo", scene.score.combo(), scene.score.multiplier());
     if (scene.auto) combo += " · " + Texts.t("game.auto");
-    int heat = heat(scene.score.combo());
+    int heat = Scene.heat(scene.score.combo());
     if (heat > 0) g.setColor(new Color(0xffa033));
     g.drawString(combo, 20, 64);
     if (scene.record > 0) {
@@ -369,138 +350,21 @@ final class GameView extends JComponent {
     g.setFont(before);
   }
 
-  /** 0 à 3 : un cran de flammes par cran du multiplicateur. */
-  static int heat(int combo) {
-    return Math.min(3, combo / 10);
-  }
-
-  /** Les flammes : des braises qui montent des cibles et, à chaud, des bords de la piste. */
-  private static final class Flames {
-    private static final int MOST = 420, SHADES = 16;
-    private static final Color[] FIRE = new Color[SHADES];
-
-    static {
-      for (int i = 0; i < SHADES; i++) {
-        double age = (i + 0.5) / SHADES;
-        Color c =
-            age < 0.25
-                ? new Color(0xffe066)
-                : age < 0.55 ? new Color(0xff8c1a) : new Color(0xd92d17);
-        FIRE[i] = alpha(c, 0.85 * (1 - age));
-      }
-    }
-
-    private final float[] x = new float[MOST],
-        y = new float[MOST],
-        vx = new float[MOST],
-        vy = new float[MOST],
-        age = new float[MOST],
-        life = new float[MOST],
-        size = new float[MOST];
-    private final long[] burst = new long[4];
-    private final double[] owed = new double[5];
-    private final Random random = new Random(11);
-    private int count;
-    private long last;
-
-    int count() {
-      return count;
-    }
-
-    void paint(Graphics2D g, Scene scene, Perspective p) {
-      // En pause, les flammes se figent avec le reste.
-      double dt = scene.playing && last != 0 ? Math.min(0.05, (scene.now - last) / 1e9) : 0;
-      last = scene.now;
-      move((float) dt);
-      int heat = scene.score == null ? 0 : heat(scene.score.combo());
-      double lane = p.lane();
-      for (int i = 0; i < 4; i++) {
-        double cx = p.x(i + 0.5, 0);
-        boolean holding = scene.game != null && scene.game.holding(i) >= 0;
-        double rate = new double[] {0, 14, 26, 40}[heat] + (holding ? 45 : 0);
-        owed[i] += rate * dt;
-        for (; owed[i] >= 1; owed[i]--) add(cx, p.hitY(), lane * 0.34, lane * 0.09, 0.55);
-        if (scene.flashes[i] != burst[i]) {
-          burst[i] = scene.flashes[i];
-          if (heat > 0 && burst[i] != 0)
-            for (int k = 0; k < 6 + 4 * heat; k++) add(cx, p.hitY(), lane * 0.3, lane * 0.11, 0.7);
-        }
-      }
-      owed[4] += new double[] {0, 0, 50, 130}[heat] * dt;
-      for (; owed[4] >= 1; owed[4]--) {
-        double z = random.nextDouble() * 0.9;
-        double edge = p.x(random.nextBoolean() ? 0 : 4, z);
-        add(edge, p.y(z), 6, lane * 0.1 * p.scale(z), 0.6);
-      }
-      for (int i = 0; i < count; i++) {
-        double t = age[i] / life[i];
-        double r = size[i] * (1 - 0.6 * t);
-        g.setColor(FIRE[Math.min(SHADES - 1, (int) (t * SHADES))]);
-        g.fill(tongue(x[i], y[i], r, vx[i] * 0.12));
-      }
-    }
-
-    /** Une langue de feu : ronde en bas, effilée en haut et penchée du côté où elle file. */
-    private Path2D tongue(double cx, double cy, double r, double lean) {
-      Path2D.Double path = new Path2D.Double();
-      double top = cy - r * 3.6;
-      path.moveTo(cx + lean, top);
-      path.curveTo(
-          cx + r * 0.3, cy - r * 2, cx + r * 1.3, cy - r * 0.6, cx + r * 0.7, cy + r * 0.3);
-      path.curveTo(cx + r * 0.3, cy + r, cx - r * 0.3, cy + r, cx - r * 0.7, cy + r * 0.3);
-      path.curveTo(cx - r * 1.3, cy - r * 0.6, cx - r * 0.3, cy - r * 2, cx + lean, top);
-      return path;
-    }
-
-    private void add(double cx, double cy, double spread, double radius, double seconds) {
-      if (count == MOST) return;
-      int i = count++;
-      x[i] = (float) (cx + (random.nextDouble() * 2 - 1) * spread);
-      y[i] = (float) cy;
-      vx[i] = (float) ((random.nextDouble() * 2 - 1) * 18);
-      vy[i] = (float) (-70 - random.nextDouble() * (40 + radius * 8));
-      age[i] = 0;
-      life[i] = (float) (seconds * (0.5 + random.nextDouble()));
-      size[i] = (float) (radius * (0.5 + random.nextDouble() * 0.7));
-    }
-
-    private void move(float dt) {
-      if (dt <= 0) return;
-      for (int i = 0; i < count; i++) {
-        age[i] += dt;
-        if (age[i] >= life[i]) {
-          // La dernière prend la place de celle qui s'éteint.
-          count--;
-          x[i] = x[count];
-          y[i] = y[count];
-          vx[i] = vx[count];
-          vy[i] = vy[count];
-          age[i] = age[count];
-          life[i] = life[count];
-          size[i] = size[count];
-          i--;
-          continue;
-        }
-        x[i] += vx[i] * dt;
-        y[i] += vy[i] * dt;
-      }
-    }
-  }
-
   int flameCount() {
     return flames.count();
   }
 
-  private record Perspective(double cx, double horizon, double hitY, double lane) {
-    double scale(double z) {
+  private record Perspective(double cx, double horizon, double hitY, double lane)
+      implements Flames.Road {
+    public double scale(double z) {
       return 1 / (1 + 3 * z);
     }
 
-    double y(double z) {
+    public double y(double z) {
       return horizon + (hitY - horizon) * scale(z);
     }
 
-    double x(double position, double z) {
+    public double x(double position, double z) {
       return cx + (position - 2) * lane * scale(z);
     }
   }

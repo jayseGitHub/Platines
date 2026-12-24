@@ -4,7 +4,6 @@ import com.platines.core.HistoryEntry;
 import com.platines.core.Keys;
 import com.platines.core.Search;
 import com.platines.core.Session;
-import com.platines.core.Side;
 import com.platines.core.Store;
 import com.platines.core.Track;
 import java.awt.BorderLayout;
@@ -20,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -75,7 +75,13 @@ final class HistoryPanel extends JPanel {
   private final Session session;
   final JPopupMenu menu = new JPopupMenu();
 
-  HistoryPanel(Session session, Store store, Search finder, Consumer<Track> reveal) {
+  HistoryPanel(
+      Session session,
+      Store store,
+      Search finder,
+      Consumer<Track> reveal,
+      Consumer<Track> lyrics,
+      Supplier<LibraryPanel.Tagger> tagger) {
     super(new BorderLayout());
     this.session = session;
     this.store = store;
@@ -114,13 +120,7 @@ final class HistoryPanel extends JPanel {
         });
     add(scroll, BorderLayout.CENTER);
 
-    menu.add(item("library.loadLeft", () -> load(Side.LEFT)));
-    menu.add(item("library.loadRight", () -> load(Side.RIGHT)));
-    menu.addSeparator();
-    menu.add(item("library.queueLeft", () -> session.enqueue(Side.LEFT, selection())));
-    menu.add(item("library.queueRight", () -> session.enqueue(Side.RIGHT, selection())));
-    menu.addSeparator();
-    TrackMenu.addThumbs(menu, session, this::selection, this::reload);
+    TrackMenu.fill(menu, session, this::selection, this::reload, lyrics, tagger);
     menu.addSeparator();
     menu.add(
         item(
@@ -146,7 +146,7 @@ final class HistoryPanel extends JPanel {
             int row = table.rowAtPoint(e.getPoint());
             if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
             if (table.getSelectedRowCount() == 0) return;
-            TrackMenu.showThumbs(menu, session, selection());
+            TrackMenu.show(menu, session, selection(), tagger.get().running());
             menu.show(table, e.getX(), e.getY());
           }
         });
@@ -157,11 +157,6 @@ final class HistoryPanel extends JPanel {
     JMenuItem i = new JMenuItem(Texts.t(key));
     i.addActionListener(e -> action.run());
     return i;
-  }
-
-  private void load(Side side) {
-    List<Track> s = selection();
-    if (!s.isEmpty()) session.load(side, s.get(0));
   }
 
   /** Les morceaux choisis, chacun une fois même s'il a plusieurs lignes. */
