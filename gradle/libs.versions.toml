@@ -6,7 +6,7 @@ targetSdk = "36"
 junit = "4.13.2"
 spotless = "7.0.4"
 sqlite = "3.50.3.0"
-flatlaf = "3.6"
+flatlaf = "3.8"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
