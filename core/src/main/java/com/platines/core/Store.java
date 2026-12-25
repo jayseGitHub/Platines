@@ -32,6 +32,11 @@ public interface Store {
 
   void saveWave(long id, byte[] wave);
 
+  /** Les notes du jeu calculées avec ce BPM (0 : inconnu), encodées, ou null. */
+  byte[] songMap(long id, double bpm);
+
+  void saveSongMap(long id, double bpm, byte[] map);
+
   /** Paroles d'un morceau, ou null si elles n'ont pas encore été cherchées. */
   Lyrics lyrics(long trackId);
 

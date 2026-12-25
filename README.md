@@ -1,7 +1,7 @@
 # Platines
 
-> **Où c'est** (hors git) : à lancer `dist/release/windows/Platines/Platines.exe` · à installer `dist/debug/android/Platines-debug.apk` · images `captures/` · jetable `build/`.
-> Refaire : `.\gradlew :desktop:pcZip :app:assembleDebug`.
+> **Où c'est** (hors git) : à lancer `dist/release/windows/Platines/Platines.exe` · à installer `dist/release/android/Platines.apk` · images `captures/` · jetable `build/`.
+> Refaire : `.\gradlew :desktop:pcZip :app:assembleRelease`.
 
 Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
 automatique, plusieurs sorties audio. Sur PC (Java 21 + Swing) et sur Android, avec le même
@@ -149,25 +149,30 @@ quand Auto DJ enchaîne. Les paroles s'affichent quand le morceau en a.
 - **Latence** : à augmenter si les frappes sont jugées en retard ; elle ne déplace que le jugement.
   Après vingt frappes, un bouton propose la valeur.
 - Les notes sont tirées du son (attaques dans quatre bandes de fréquences, calées sur les temps),
-  sans modèle d'IA : environ 1,5 s par morceau. Elles sont recalculées à chaque ouverture, seuls les
-  records sont enregistrés.
+  sans modèle d'IA. Calculées une fois par morceau (environ 1,5 s sur PC), elles sont gardées dans
+  la base avec les records, et refaites si le fichier ou son BPM change.
 
 ## Android
 
 ```powershell
-.\gradlew :app:assembleDebug
+.\gradlew :app:assembleRelease
 ```
 
 ```powershell
-adb install -r dist\debug\android\Platines-debug.apk
+adb install -r dist\release\android\Platines.apk
 ```
+
+La version `debug` (`:app:assembleDebug`, `dist\debug\android\Platines-debug.apk`) porte le serveur
+d'essai, mais calcule plusieurs fois plus lentement. Les deux ont la même signature : passer de
+l'une à l'autre garde la base.
 
 Android 11 ou plus, en portrait. Au premier lancement, autoriser l'accès à la musique : tout ce
 qu'Android recense est listé, plus les fichiers posés dans
 `Android/data/com.platines/files/Music`.
 
 - **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. Toucher l'onde déplace
-  la lecture ; le bouton **File** montre la file du côté.
+  la lecture ; le bouton **File** montre la file du côté. Un double appui sur le crossfader le remet
+  au milieu.
 - **Morceaux** : ◀ ▶ ajoutent à la file de gauche ou de droite, toucher la ligne permet aussi de
   charger ou de noter. Le mélange s'annule par un appui long.
 - **Quatre pistes** : plein écran, un doigt par colonne sur le bas de l'écran. Toucher l'écran
@@ -176,8 +181,12 @@ qu'Android recense est listé, plus les fichiers posés dans
   est débranché et laisse la place à un appel.
 
 Absent sur le téléphone : l'analyse (BPM, tonalité, volume, paroles), l'import de Mixxx, l'écriture
-dans les fichiers, le casque en préécoute et les sorties multiples. Les notes du jeu et l'onde sont
-calculées à la demande, pour les morceaux de moins d'une heure.
+dans les fichiers, le casque en préécoute et les sorties multiples.
+
+Les notes du jeu et l'onde sont préparées, pour les morceaux de moins d'une heure, dès qu'ils sont
+sur une platine ou parmi les quatre premiers d'une file, puis gardées dans la base. Le décodage
+prend l'essentiel du temps : les MP3 passent par de gros paquets, les Ogg Vorbis aussi à partir
+d'Android 15 (avant, compter près d'une minute par morceau).
 
 Essayer depuis le PC : `python tools/android.py ../Platines on` dans `android-kit` (port 8783,
 routes dans `app/src/debug/java/com/platines/android/DebugApi.java`).

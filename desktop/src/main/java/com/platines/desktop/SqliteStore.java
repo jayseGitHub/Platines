@@ -79,7 +79,8 @@ public final class SqliteStore implements Store, AutoCloseable {
         && !sql.startsWith("INSERT INTO queue")
         && !sql.startsWith("DELETE FROM queue")
         && !sql.startsWith("INSERT INTO records")
-        && !sql.startsWith("UPDATE tracks SET wave");
+        && !sql.startsWith("UPDATE tracks SET wave")
+        && !sql.startsWith("INSERT OR REPLACE INTO maps");
   }
 
   synchronized int run(String sql, Object... args) {
@@ -190,6 +191,9 @@ public final class SqliteStore implements Store, AutoCloseable {
             + " AND track_id IN (SELECT id FROM tracks WHERE path_key=?)",
         Track.key(path));
     run(
+        "DELETE FROM maps WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)",
+        Track.key(path));
+    run(
         "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
             + " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path_key) DO UPDATE SET path=excluded.path,"
             + " size=excluded.size, mtime=excluded.mtime, missing=0, artist=excluded.artist,"
@@ -265,6 +269,21 @@ public final class SqliteStore implements Store, AutoCloseable {
   @Override
   public void saveWave(long id, byte[] wave) {
     run("UPDATE tracks SET wave=? WHERE id=?", wave, id);
+  }
+
+  @Override
+  public synchronized byte[] songMap(long id, double bpm) {
+    try (PreparedStatement p = prep("SELECT bpm,body FROM maps WHERE track_id=?", id);
+        ResultSet r = p.executeQuery()) {
+      return r.next() && r.getDouble(1) == bpm ? r.getBytes(2) : null;
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Override
+  public void saveSongMap(long id, double bpm, byte[] map) {
+    run("INSERT OR REPLACE INTO maps(track_id,bpm,body) VALUES(?,?,?)", id, bpm, map);
   }
 
   @Override

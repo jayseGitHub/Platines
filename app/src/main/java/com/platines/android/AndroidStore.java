@@ -82,6 +82,7 @@ final class AndroidStore implements Store {
         if (state != null && state[0] == f.size() && state[1] == f.mtime() && state[2] == 0)
           continue;
         changed++;
+        run("DELETE FROM maps WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)", key);
         run(
             "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
                 + " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path_key) DO UPDATE SET"
@@ -265,6 +266,18 @@ final class AndroidStore implements Store {
   @Override
   public synchronized void saveWave(long id, byte[] wave) {
     run("UPDATE tracks SET wave=? WHERE id=?", wave, id);
+  }
+
+  @Override
+  public synchronized byte[] songMap(long id, double bpm) {
+    try (Cursor c = query("SELECT bpm,body FROM maps WHERE track_id=?", id)) {
+      return c.moveToNext() && c.getDouble(0) == bpm ? c.getBlob(1) : null;
+    }
+  }
+
+  @Override
+  public synchronized void saveSongMap(long id, double bpm, byte[] map) {
+    run("INSERT OR REPLACE INTO maps(track_id,bpm,body) VALUES(?,?,?)", id, bpm, map);
   }
 
   @Override

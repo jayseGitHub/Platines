@@ -1,5 +1,11 @@
 package com.platines.core.game;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -7,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
 
 /**
  * Ce que le jeu sait d'un morceau : ses temps, ses attaques par bande de fréquences et son niveau
@@ -51,6 +59,63 @@ public record SongMap(
     /** Secondes entre l'apparition d'une note et la ligne de frappe. */
     public double travel() {
       return travel;
+    }
+  }
+
+  // À changer avec le format ou le calcul de NoteFinder : les notes enregistrées sont alors
+  // refaites.
+  private static final int VERSION = 1;
+
+  /** Pour la base : les niveaux sur un octet, le tout compressé. */
+  public byte[] encode() {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
+      out.writeInt(VERSION);
+      out.writeDouble(bpm);
+      out.writeDouble(frameRate);
+      out.writeInt(beats.length);
+      for (double beat : beats) out.writeDouble(beat);
+      out.writeInt(onsets.size());
+      for (Onset o : onsets) {
+        out.writeDouble(o.time);
+        out.writeByte(o.lane);
+        out.writeDouble(o.strength);
+      }
+      out.writeInt(levels.length);
+      for (float[] band : levels) {
+        byte[] small = new byte[band.length];
+        for (int i = 0; i < band.length; i++) small[i] = (byte) Math.round(band[i] * 255);
+        out.writeInt(small.length);
+        out.write(small);
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e); // Impossible en mémoire.
+    }
+    return bytes.toByteArray();
+  }
+
+  /** Les notes enregistrées, ou null s'il n'y en a pas, si elles sont illisibles ou périmées. */
+  public static SongMap decode(byte[] bytes) {
+    if (bytes == null) return null;
+    try (DataInputStream in =
+        new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(bytes)))) {
+      if (in.readInt() != VERSION) return null;
+      double bpm = in.readDouble(), frameRate = in.readDouble();
+      double[] beats = new double[in.readInt()];
+      for (int i = 0; i < beats.length; i++) beats[i] = in.readDouble();
+      Onset[] onsets = new Onset[in.readInt()];
+      for (int i = 0; i < onsets.length; i++)
+        onsets[i] = new Onset(in.readDouble(), in.readByte(), in.readDouble());
+      float[][] levels = new float[in.readInt()][];
+      for (int b = 0; b < levels.length; b++) {
+        byte[] small = new byte[in.readInt()];
+        in.readFully(small);
+        levels[b] = new float[small.length];
+        for (int i = 0; i < small.length; i++) levels[b][i] = (small[i] & 0xff) / 255f;
+      }
+      return new SongMap(bpm, beats, List.of(onsets), levels, frameRate);
+    } catch (IOException | RuntimeException e) {
+      return null;
     }
   }
 

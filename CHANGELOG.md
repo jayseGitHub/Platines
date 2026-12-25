@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0 — 2026-12-25
+
+- **Quatre pistes** : les notes sont enregistrées dans la base et relues ensuite (PC et Android) ;
+  elles sont refaites si le fichier ou son BPM change
+- Android, préparation des notes et de l'onde bien plus rapide : sur un Galaxy A17 écran allumé, le
+  décodage d'un Ogg de 4 min 30 passe d'environ 45 s à 3 s, celui d'un MP3 d'environ 4 s à 1 s
+- Android : les morceaux des platines puis les quatre premiers de chaque file sont préparés dès
+  qu'ils y sont, sans ouvrir le jeu, plusieurs à la fois
+- Android : le crossfader est dessiné comme sur PC (glissière, repères, curseur à trait orange,
+  « Gauche » et « Droite » en couleur) ; un double appui le remet au milieu
+- Android : version `release`, à préférer au quotidien ; la version `debug` calcule plusieurs fois
+  plus lentement
+
 ## 0.18.0 — 2026-12-22
 
 - **Version Android** (`app`, Android 11 et plus), en portrait : deux platines l'une au-dessus de

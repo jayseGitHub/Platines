@@ -18,7 +18,10 @@ public final class Schema {
           "ALTER TABLE lyrics ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
           "CREATE TABLE records (track_id INTEGER NOT NULL REFERENCES tracks(id),"
               + " level INTEGER NOT NULL, points INTEGER NOT NULL, combo INTEGER NOT NULL,"
-              + " day TEXT NOT NULL, PRIMARY KEY (track_id, level))");
+              + " day TEXT NOT NULL, PRIMARY KEY (track_id, level))",
+          // Les notes du jeu ; bpm est celui qu'on connaissait au moment du calcul.
+          "CREATE TABLE maps (track_id INTEGER PRIMARY KEY REFERENCES tracks(id),"
+              + " bpm REAL NOT NULL, body BLOB NOT NULL)");
 
   private Schema() {}
 }

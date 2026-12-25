@@ -24,6 +24,24 @@ public final class FourLanes {
     SongMap compute(Track t) throws Exception;
   }
 
+  /** Les notes gardées dans la base, ou null s'il n'y en a pas de valables. */
+  public static SongMap saved(Store store, Track t) {
+    try {
+      return SongMap.decode(store.songMap(t.id(), t.bpm()));
+    } catch (RuntimeException e) {
+      return null; // Base indisponible : on recalculera.
+    }
+  }
+
+  /** Garde les notes d'un morceau lu en entier ; un échec ne les fait pas perdre. */
+  public static void keep(Store store, Track t, SongMap map) {
+    try {
+      store.saveSongMap(t.id(), t.bpm(), map.encode());
+    } catch (RuntimeException e) {
+      // Base indisponible : elles restent en mémoire.
+    }
+  }
+
   /** Les phrases que le jeu affiche, dans la langue de l'interface. */
   public interface Words {
     String verdict(Game.Verdict verdict);

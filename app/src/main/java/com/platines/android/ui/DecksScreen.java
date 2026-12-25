@@ -2,12 +2,10 @@ package com.platines.android.ui;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import com.platines.android.Player;
 import com.platines.android.Texts;
@@ -20,9 +18,8 @@ import java.util.List;
 final class DecksScreen extends LinearLayout {
   private final Player player;
   private final DeckCard left, right;
-  private final SeekBar crossfader;
+  private final Fader crossfader;
   private final Button auto;
-  private boolean dragging;
 
   DecksScreen(Context context, Player player) {
     super(context);
@@ -37,31 +34,13 @@ final class DecksScreen extends LinearLayout {
     LinearLayout middle = new LinearLayout(context);
     middle.setOrientation(VERTICAL);
     middle.setPadding(0, pad, 0, pad);
-    crossfader = new SeekBar(context);
-    crossfader.setMax(200);
-    crossfader.setSplitTrack(false);
-    crossfader.setProgressTintList(ColorStateList.valueOf(0xff55585f));
-    crossfader.setProgressBackgroundTintList(ColorStateList.valueOf(0xff55585f));
-    crossfader.setThumbTintList(ColorStateList.valueOf(0xffff9d2e));
-    crossfader.setContentDescription(Texts.t("tip.crossfader.title"));
-    crossfader.setPadding(Ui.dp(context, 24), pad, Ui.dp(context, 24), pad);
-    crossfader.setOnSeekBarChangeListener(
-        new SeekBar.OnSeekBarChangeListener() {
-          @Override
-          public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-            if (fromUser) player.session.manualCrossfader((value - 100) / 100.0);
-          }
-
-          @Override
-          public void onStartTrackingTouch(SeekBar bar) {
-            dragging = true;
-          }
-
-          @Override
-          public void onStopTrackingTouch(SeekBar bar) {
-            dragging = false;
-          }
-        });
+    crossfader =
+        new Fader(
+            context,
+            Texts.t("tip.crossfader.title"),
+            Texts.t("mixer.left"),
+            Texts.t("mixer.right"),
+            player.session::manualCrossfader);
     middle.addView(crossfader);
 
     LinearLayout row = new LinearLayout(context);
@@ -89,7 +68,7 @@ final class DecksScreen extends LinearLayout {
   void refresh() {
     left.refresh();
     right.refresh();
-    if (!dragging) crossfader.setProgress((int) Math.round(player.mixer.crossfader() * 100) + 100);
+    crossfader.show(player.mixer.crossfader());
     boolean on = player.session.auto();
     if (auto.isSelected() != on || auto.getTag() == null) {
       auto.setSelected(on);

@@ -64,6 +64,40 @@ public class DesktopTest {
   }
 
   @Test
+  public void gameNotesAreKeptUntilTheFileOrItsBpmChanges() throws Exception {
+    Path music = tmp.getRoot().toPath().resolve("clics.wav");
+    byte[] pcm = new byte[44100 * 2 * 4];
+    for (int i = 0; i < pcm.length; i += 2) pcm[i + 1] = (byte) (i / 2 % 22050 < 800 ? 90 : 0);
+    var format = new javax.sound.sampled.AudioFormat(44100, 16, 1, true, false);
+    javax.sound.sampled.AudioSystem.write(
+        new javax.sound.sampled.AudioInputStream(
+            new java.io.ByteArrayInputStream(pcm), format, pcm.length / 2),
+        javax.sound.sampled.AudioFileFormat.Type.WAVE,
+        music.toFile());
+    Path broken = java.nio.file.Files.writeString(tmp.getRoot().toPath().resolve("x.mp3"), "rien");
+    try (SqliteStore s = new SqliteStore(db())) {
+      s.putFile("clics.wav", 1, 1, "", "clics", "", 4);
+      s.putFile("x.mp3", 1, 1, "", "x", "", 4);
+      Track clicks = s.tracks().get(0), unreadable = s.tracks().get(1);
+      SongMaps.of(s, broken, unreadable);
+      assertNull(s.songMap(unreadable.id(), 0));
+      SongMaps.of(s, music, clicks);
+      assertNotNull(s.songMap(clicks.id(), 0));
+    }
+    try (SqliteStore s = new SqliteStore(db())) {
+      Track clicks = s.tracks().get(0);
+      // Relues sans le fichier : un chemin absent suffit à le prouver.
+      var again = SongMaps.of(s, broken, clicks);
+      assertTrue(again.levels()[0].length > 0);
+      assertNull(s.songMap(clicks.id(), 120));
+      s.fileRewritten("clics.wav", 2, 2);
+      assertNotNull(s.songMap(clicks.id(), 0));
+      s.putFile("clics.wav", 3, 3, "", "clics", "", 4);
+      assertNull(s.songMap(clicks.id(), 0));
+    }
+  }
+
+  @Test
   public void revisionMovesOnlyWhenTheLibraryViewWould() {
     try (SqliteStore s = new SqliteStore(db())) {
       s.putFile("a.mp3", 1, 1, "", "a", "", 60);
@@ -72,6 +106,7 @@ public class DesktopTest {
       s.saveQueue(Side.LEFT, List.of(id));
       s.saveWave(id, new byte[] {1});
       s.saveRecord(id, 0, 10, 2);
+      s.saveSongMap(id, 0, new byte[] {1});
       assertEquals(before, s.revision());
       long play = s.playStarted(id);
       assertTrue(s.revision() > before);

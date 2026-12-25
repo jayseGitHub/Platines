@@ -71,6 +71,12 @@ public class SessionTest {
 
     public void saveWave(long id, byte[] wave) {}
 
+    public byte[] songMap(long id, double bpm) {
+      return null;
+    }
+
+    public void saveSongMap(long id, double bpm, byte[] map) {}
+
     final Map<Long, Lyrics> lyrics = new HashMap<>();
 
     public Lyrics lyrics(long id) {

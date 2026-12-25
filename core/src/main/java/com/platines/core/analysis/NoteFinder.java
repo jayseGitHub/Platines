@@ -86,7 +86,9 @@ public final class NoteFinder {
     List<SongMap.Onset> onsets = onsets(x, power);
     for (float[] band : power) {
       float top = percentile(band, 0.97);
-      for (int i = 0; i < band.length; i++) band[i] = top > 0 ? Math.min(1, band[i] / top) : 0;
+      // Au 255e près, comme une fois enregistré : la partie relue est la même que la première.
+      for (int i = 0; i < band.length; i++)
+        band[i] = top > 0 ? Math.round(Math.min(1, band[i] / top) * 255) / 255f : 0;
     }
     return new SongMap(bpm, beats, onsets, power, FPS);
   }

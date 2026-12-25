@@ -523,7 +523,7 @@ public final class App {
                 mixer,
                 session,
                 store,
-                t -> SongMaps.compute(root.resolve(t.path()), t.bpm()),
+                t -> SongMaps.of(store, root.resolve(t.path()), t),
                 worker,
                 SwingUtilities::invokeLater,
                 engine::latency,

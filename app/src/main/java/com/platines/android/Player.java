@@ -23,13 +23,16 @@ import com.platines.core.game.FourLanes;
 import com.platines.core.game.Game;
 import com.platines.core.game.SongMap;
 import java.io.File;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 
 /**
@@ -39,6 +42,9 @@ import java.util.function.Consumer;
 public final class Player {
   // Au-delà, préparer les notes et l'onde bloquerait trop longtemps les autres morceaux.
   private static final double LONGEST = 60 * 60;
+  // Préparés d'avance dans chaque file ; un des fils reste libre pour ce qu'on pose sur une
+  // platine.
+  private static final int AHEAD = 4, WORKERS = 3;
 
   private final Context context;
   private final Handler main = new Handler(Looper.getMainLooper());
@@ -66,6 +72,11 @@ public final class Player {
       };
   private final Map<Long, byte[]> waves = new LinkedHashMap<>();
   private final Set<Long> wavesAsked = new HashSet<>();
+  private final ExecutorService preparers = Executors.newFixedThreadPool(WORKERS);
+  // Fil principal : les préparations en cours, et celles qui sont faites (ou impossibles).
+  private final Set<Long> preparing = new HashSet<>(), prepared = new HashSet<>();
+  // Un morceau n'est préparé qu'une fois à la fois, qui que ce soit qui le demande.
+  private final Map<Long, FutureTask<SongMap>> running = new ConcurrentHashMap<>();
 
   private Consumer<Void> libraryChanged;
   private boolean wasPlaying;
@@ -143,6 +154,7 @@ public final class Player {
       Track t = mixer.deck(s).track();
       if (t != null) requestWave(t);
     }
+    prepareNext();
     if (now - lastSave > 1000) {
       lastSave = now;
       session.saveState();
@@ -186,21 +198,11 @@ public final class Player {
     return waves.get(t.id());
   }
 
+  /** Lit l'onde enregistrée ; si elle manque, {@link #prepareNext} s'en charge. */
   private void requestWave(Track t) {
-    if (t.duration() > LONGEST || waves.containsKey(t.id()) || !wavesAsked.add(t.id())) return;
+    if (waves.containsKey(t.id()) || !wavesAsked.add(t.id())) return;
     byte[] saved = store.wave(t.id());
-    if (saved != null && saved.length == Waveform.size(t.duration())) {
-      keep(t.id(), saved);
-      return;
-    }
-    background.execute(
-        () -> {
-          try {
-            prepare(t);
-          } catch (Exception e) {
-            Log.w("Platines", "Onde impossible : " + t.path(), e);
-          }
-        });
+    if (saved != null && saved.length == Waveform.size(t.duration())) keep(t.id(), saved);
   }
 
   private void keep(long id, byte[] wave) {
@@ -212,36 +214,109 @@ public final class Player {
     }
   }
 
-  /** Décode le morceau une fois : ses notes pour le jeu et sa forme d'onde. Long. */
+  private boolean onDeck(long id) {
+    for (Side s : Side.values()) {
+      Track t = mixer.deck(s).track();
+      if (t != null && t.id() == id) return true;
+    }
+    return false;
+  }
+
+  /** Prépare notes et ondes d'avance : les platines d'abord, puis la suite des files. */
+  private void prepareNext() {
+    if (preparing.size() >= WORKERS) return;
+    Side current = session.currentSide();
+    Side[] order = {current, current.other()};
+    for (Side s : order) prepareSoon(mixer.deck(s).track(), WORKERS);
+    List<List<Track>> queues = null;
+    for (int i = 0; i < AHEAD && preparing.size() < WORKERS - 1; i++) {
+      if (queues == null) queues = List.of(session.queue(order[0]), session.queue(order[1]));
+      for (List<Track> queue : queues) if (i < queue.size()) prepareSoon(queue.get(i), WORKERS - 1);
+    }
+  }
+
+  private void prepareSoon(Track t, int most) {
+    if (t == null || preparing.size() >= most || t.duration() > LONGEST) return;
+    if (prepared.contains(t.id()) || !preparing.add(t.id())) return;
+    preparers.execute(
+        () -> {
+          try {
+            prepare(t);
+          } catch (Exception e) {
+            Log.w("Platines", "Préparation impossible : " + t.path(), e);
+          }
+          main.post(
+              () -> {
+                preparing.remove(t.id());
+                prepared.add(t.id());
+              });
+        });
+  }
+
+  /** Les notes d'un morceau pour le jeu ; les calcule avec son onde s'il le faut. Long. */
   SongMap prepare(Track t) throws Exception {
     synchronized (maps) {
       SongMap known = maps.get(t.id());
       if (known != null) return known;
     }
-    if (t.duration() > LONGEST) throw new IllegalStateException("Trop long pour le jeu");
-    long start = SystemClock.uptimeMillis();
+    FutureTask<SongMap> mine = new FutureTask<>(() -> load(t));
+    FutureTask<SongMap> task = running.putIfAbsent(t.id(), mine);
+    if (task == null) {
+      task = mine;
+      mine.run();
+      running.remove(t.id(), mine);
+    }
+    return task.get();
+  }
+
+  private record Analysis(NoteFinder finder, Waveform wave, long samples) {}
+
+  private Analysis analyse(Track t, boolean fast) throws IOException {
     NoteFinder finder = new NoteFinder();
     Waveform wave = new Waveform(NoteFinder.RATE, t.duration());
-    Mono.read(
-        file(t),
-        NoteFinder.RATE,
-        x -> {
-          finder.feed(x);
-          wave.feed(x);
-        });
-    SongMap map = finder.finish(t.bpm());
-    Log.i(
-        "Platines",
-        "Notes prêtes en " + (SystemClock.uptimeMillis() - start) + " ms : " + t.title());
+    long samples =
+        Mono.read(
+            file(t),
+            NoteFinder.RATE,
+            fast,
+            x -> {
+              finder.feed(x);
+              wave.feed(x);
+            });
+    return new Analysis(finder, wave, samples);
+  }
+
+  private SongMap load(Track t) throws IOException {
+    SongMap map = FourLanes.saved(store, t);
+    byte[] wave = store.wave(t.id());
+    if (map == null || wave == null || wave.length != Waveform.size(t.duration())) {
+      if (t.duration() > LONGEST) throw new IllegalStateException("Trop long pour le jeu");
+      long start = SystemClock.uptimeMillis();
+      Analysis done = null;
+      try {
+        done = analyse(t, true);
+      } catch (IOException | RuntimeException e) {
+        Log.w("Platines", "Décodage rapide impossible : " + t.path(), e);
+      }
+      // Un décodage qui perd du son ne le dit pas toujours : on compare à la durée annoncée.
+      if (done == null || done.samples() < (t.duration() * 0.98 - 1) * NoteFinder.RATE)
+        done = analyse(t, false);
+      map = done.finder().finish(t.bpm());
+      Log.i(
+          "Platines",
+          "Notes prêtes en " + (SystemClock.uptimeMillis() - start) + " ms : " + t.title());
+      FourLanes.keep(store, t, map);
+      byte[] peaks = done.wave().peaks();
+      store.saveWave(t.id(), peaks);
+      main.post(
+          () -> {
+            if (onDeck(t.id())) keep(t.id(), peaks);
+            else wavesAsked.remove(t.id());
+          });
+    }
     synchronized (maps) {
       maps.put(t.id(), map);
     }
-    byte[] peaks = wave.peaks();
-    main.post(
-        () -> {
-          store.saveWave(t.id(), peaks);
-          keep(t.id(), peaks);
-        });
     return map;
   }
 
@@ -263,9 +338,18 @@ public final class Player {
         () -> {
           try {
             List<AndroidStore.Found> found = Library.find(context, music);
-            store.sync(found);
+            int changed = store.sync(found);
             main.post(
                 () -> {
+                  // Des fichiers ont changé : ce qu'on en savait est à refaire.
+                  if (changed > 0) {
+                    synchronized (maps) {
+                      maps.clear();
+                    }
+                    waves.clear();
+                    wavesAsked.clear();
+                    prepared.clear();
+                  }
                   session.reload();
                   if (libraryChanged != null) libraryChanged.accept(null);
                 });

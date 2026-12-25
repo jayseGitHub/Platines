@@ -1,6 +1,8 @@
 package com.platines.core.analysis;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.platines.core.game.SongMap;
@@ -37,6 +39,19 @@ public class NoteFinderTest {
     NoteFinder finder = new NoteFinder();
     for (float x : signal) finder.feed(x);
     return finder.finish(known);
+  }
+
+  @Test
+  public void theStoredMapPlaysTheSameGame() {
+    SongMap map = bursts(0), stored = SongMap.decode(map.encode());
+    assertEquals(map.bpm(), stored.bpm(), 0);
+    assertArrayEquals(map.beats(), stored.beats(), 0);
+    assertEquals(map.onsets(), stored.onsets());
+    for (int b = 0; b < 4; b++) assertArrayEquals(map.levels()[b], stored.levels()[b], 0);
+    for (SongMap.Difficulty level : SongMap.Difficulty.values())
+      assertEquals(map.notes(level), stored.notes(level));
+    assertNull(SongMap.decode(null));
+    assertNull(SongMap.decode(new byte[] {1, 2, 3}));
   }
 
   @Test
