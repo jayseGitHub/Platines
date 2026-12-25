@@ -1,9 +1,9 @@
 package com.platines.core;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /** Paroles inventées pour l'essai. */
 public class SearchTest {
@@ -35,10 +35,10 @@ public class SearchTest {
                 new Lyrics.Line(20, 22, "près de la rivière"))));
     assertTrue(finds("lampadaire"));
     assertTrue(finds("j'allume riviere"));
-    assertTrue("titre et paroles mêlés", finds("ete lampadaire"));
-    assertFalse("seulement au début d'un mot", finds("padaire"));
-    assertFalse("les heures ne sont pas des paroles", finds("12.0"));
-    assertFalse("trop court pour les paroles", finds("un"));
+    assertTrue(finds("ete lampadaire"), "titre et paroles mêlés");
+    assertFalse(finds("padaire"), "seulement au début d'un mot");
+    assertFalse(finds("12.0"), "les heures ne sont pas des paroles");
+    assertFalse(finds("un"), "trop court pour les paroles");
   }
 
   @Test

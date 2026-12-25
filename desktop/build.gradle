@@ -18,11 +18,12 @@ dependencies {
     implementation project(':core')
     implementation libs.sqlite.jdbc
     implementation libs.flatlaf
-    testImplementation libs.junit
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
 }
 
 test {
-    useJUnit()
+    useJUnitPlatform()
     // Les tests ne lancent jamais la transcription, même sur un PC où elle est installée.
     systemProperty 'platines.paroles', layout.buildDirectory.dir('sans-paroles').get().asFile.path
     if (project.hasProperty('shots')) { systemProperty 'platines.shots', project.property('shots') }

@@ -1,10 +1,10 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.platines.core.Decoder;
 import com.platines.core.Lyrics;
@@ -21,18 +21,18 @@ import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class GamePanelTest {
-  @Rule public final TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   private static final Decoder SILENCE =
       (track, from) ->
@@ -68,9 +68,9 @@ public class GamePanelTest {
     return new SongMap(120, beats, onsets, levels, 20);
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    store = new SqliteStore(tmp.getRoot().toPath().resolve("test.db"));
+    store = new SqliteStore(tmp.resolve("test.db"));
     Method put =
         SqliteStore.class.getDeclaredMethod(
             "putFile",
@@ -109,7 +109,7 @@ public class GamePanelTest {
                     () -> closed = true));
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     store.close();
   }
@@ -150,7 +150,7 @@ public class GamePanelTest {
           mixer.setCrossfader(0.6);
           panel.tick();
           assertEquals("Second", panel.scene.track.title());
-          assertNull("Pas de paroles pour celui-là", panel.scene.lyrics);
+          assertNull(panel.scene.lyrics, "Pas de paroles pour celui-là");
         });
   }
 
@@ -163,7 +163,7 @@ public class GamePanelTest {
           mixer.seek(mixer.deck(Side.LEFT), 9.99);
           panel.tick();
           tap(KeyEvent.VK_D);
-          assertEquals("Rien en pause", 0, panel.scene.score.points());
+          assertEquals(0, panel.scene.score.points(), "Rien en pause");
           mixer.setPlaying(mixer.deck(Side.LEFT), true);
           panel.tick();
           tap(KeyEvent.VK_D);
@@ -268,11 +268,11 @@ public class GamePanelTest {
   public void gameWindowIsApartFromTheMainShortcuts() throws Exception {
     edt(
         () -> {
-          App app = new App(store, tmp.getRoot().toPath(), SILENCE, java.util.List.of("Enceintes"));
+          App app = new App(store, tmp, SILENCE, java.util.List.of("Enceintes"));
           GameWindow window = app.gameWindow();
           assertNull(
-              "Sans propriétaire : D, F, J et K n'atteignent pas la fenêtre principale",
-              window.getOwner());
+              window.getOwner(),
+              "Sans propriétaire : D, F, J et K n'atteignent pas la fenêtre principale");
           // Hors écran, à la taille la plus étroite permise : toute la barre doit tenir.
           window.setSize(window.getMinimumSize());
           window.addNotify();
@@ -281,7 +281,7 @@ public class GamePanelTest {
           java.awt.Component reset = find(content, "reset");
           java.awt.Point right =
               javax.swing.SwingUtilities.convertPoint(reset, reset.getWidth(), 0, content);
-          assertTrue("La barre est coupée", right.x > 0 && right.x <= content.getWidth());
+          assertTrue(right.x > 0 && right.x <= content.getWidth(), "La barre est coupée");
           String shots = System.getProperty("platines.shots");
           if (shots != null)
             try {
@@ -306,7 +306,7 @@ public class GamePanelTest {
     GameWindow[] second = new GameWindow[1];
     edt(
         () -> {
-          app[0] = new App(store, tmp.getRoot().toPath(), SILENCE, java.util.List.of("Enceintes"));
+          app[0] = new App(store, tmp, SILENCE, java.util.List.of("Enceintes"));
           GameWindow first = app[0].gameWindow();
           app[0].game = first;
           first.addNotify();
@@ -318,7 +318,7 @@ public class GamePanelTest {
     // L'évènement de fermeture de la première n'arrive qu'ensuite.
     edt(
         () -> {
-          assertTrue("La nouvelle fenêtre est oubliée", app[0].game == second[0]);
+          assertTrue(app[0].game == second[0], "La nouvelle fenêtre est oubliée");
           second[0].dispose();
         });
   }
@@ -378,7 +378,7 @@ public class GamePanelTest {
             panel.view.paint(g);
             g.dispose();
           }
-          assertTrue("Pas de flammes", panel.view.flameCount() > 50);
+          assertTrue(panel.view.flameCount() > 50, "Pas de flammes");
           long start = System.nanoTime();
           for (int i = 0; i < 40; i++) {
             panel.scene.now += 20_000_000;

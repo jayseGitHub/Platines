@@ -52,7 +52,6 @@ spotless {
 
 dependencies {
     implementation project(':core')
-    testImplementation libs.junit
 }
 
 // L'APK au même endroit dans tous les projets : dist/release/android/Platines.apk.

@@ -1,10 +1,10 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.platines.core.Decoder;
 import com.platines.core.Lyrics;
@@ -19,16 +19,16 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class GlyphsTest {
-  @Rule public final TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   @Test
   public void picksAFontOnlyForWhatSegoeLacks() {
@@ -43,7 +43,7 @@ public class GlyphsTest {
   /** La vraie fenêtre ; avec -Pshots=&lt;dossier&gt;, l'image est gardée. */
   @Test
   public void theWindowShowsThem() throws Exception {
-    try (SqliteStore store = new SqliteStore(tmp.getRoot().toPath().resolve("t.db"))) {
+    try (SqliteStore store = new SqliteStore(tmp.resolve("t.db"))) {
       Method put =
           SqliteStore.class.getDeclaredMethod(
               "putFile",
@@ -74,7 +74,7 @@ public class GlyphsTest {
       SwingUtilities.invokeAndWait(
           () -> {
             com.formdev.flatlaf.FlatDarkLaf.setup();
-            App app = new App(store, tmp.getRoot().toPath(), SILENCE, List.of("Enceintes"));
+            App app = new App(store, tmp, SILENCE, List.of("Enceintes"));
             made[0] = app;
             app.session().enqueue(Side.LEFT, tracks.subList(2, 4));
             app.session().load(Side.LEFT, tracks.get(0));
@@ -90,7 +90,7 @@ public class GlyphsTest {
               String title = (String) table.getValueAt(row, 1);
               Component cell = table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
               String wanted = Glyphs.family(title);
-              if (wanted != null) assertTrue(title, cell.getFont().getFamily().startsWith(wanted));
+              if (wanted != null) assertTrue(cell.getFont().getFamily().startsWith(wanted), title);
               else assertEquals(table.getFont(), cell.getFont());
             }
             String shots = System.getProperty("platines.shots");
@@ -162,7 +162,7 @@ public class GlyphsTest {
         }) {
       Font font = Glyphs.fit(base, text);
       assumeTrue(font.getFamily().startsWith(Glyphs.family(text)));
-      assertEquals(text, -1, font.canDisplayUpTo(text));
+      assertEquals(-1, font.canDisplayUpTo(text), text);
       assertEquals(12, font.getSize());
     }
   }

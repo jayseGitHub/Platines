@@ -1,13 +1,13 @@
 package com.platines.core.game;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class GameTest {
   private final Score score = new Score();
@@ -21,10 +21,10 @@ public class GameTest {
   @Test
   public void judgesHitsAndMisses() {
     Game game = game();
-    assertNull("Trop tôt", game.press(1, 0.5));
-    assertNull("Mauvaise piste", game.press(3, 1));
+    assertNull(game.press(1, 0.5), "Trop tôt");
+    assertNull(game.press(3, 1), "Mauvaise piste");
     assertEquals(Game.Verdict.PERFECT, game.press(1, 1.03));
-    assertNull("Déjà frappée", game.press(1, 1.03));
+    assertNull(game.press(1, 1.03), "Déjà frappée");
     assertEquals(Game.Verdict.GOOD, game.press(2, 1.9));
     assertNull(game.advance(2.5, 0, false));
     assertEquals(Game.Verdict.MISS, game.advance(3.2, 0, false));
@@ -37,7 +37,7 @@ public class GameTest {
   @Test
   public void lateTapsStillCount() {
     Game game = game();
-    assertNull("Pas encore manquée", game.advance(1.2, 0.1, false));
+    assertNull(game.advance(1.2, 0.1, false), "Pas encore manquée");
     assertEquals(Game.Verdict.PERFECT, game.press(1, 1.2 - 0.18));
   }
 
@@ -76,14 +76,14 @@ public class GameTest {
     game.advance(2, 0, false);
     assertEquals(Game.Verdict.PERFECT, game.press(2, 2));
     game.release(1, 2);
-    assertTrue("Lâchée trop tôt", game.dropped(1));
+    assertTrue(game.dropped(1), "Lâchée trop tôt");
     assertEquals(300 + 100, score.points());
     game.advance(3.01, 0, false);
     assertEquals(-1, game.holding(0));
     assertFalse(game.dropped(0));
     assertEquals(400 + 200, score.points());
     game.release(0, 3.02);
-    assertEquals("Déjà payée", 600, score.points());
+    assertEquals(600, score.points(), "Déjà payée");
   }
 
   @Test
@@ -108,7 +108,7 @@ public class GameTest {
   public void reportsHowLateTheTapsAre() {
     Game game = game();
     for (int i = 1; i <= 19; i++) game.press(i % 4, i + 0.07);
-    assertEquals("Trop peu pour conclure", 0, score.drift(), 0);
+    assertEquals(0, score.drift(), 0, "Trop peu pour conclure");
     game.press(0, 20.07);
     assertEquals(0.07, score.drift(), 1e-9);
     score.forgetDrift();
@@ -123,13 +123,13 @@ public class GameTest {
     assertFalse(clock.update(10, true, 20_000_000));
     assertEquals(10.02, clock.time(), 0.003);
     assertEquals(clock.time() + 0.01, clock.at(30_000_000), 1e-9);
-    assertFalse("En pause", clock.update(10.02, false, 40_000_000));
+    assertFalse(clock.update(10.02, false, 40_000_000), "En pause");
     double still = clock.time();
     // Le retard estimé oscille : l'image, elle, ne doit pas trembler.
     assertFalse(clock.update(10.035, false, 60_000_000));
     assertFalse(clock.update(10.005, false, 80_000_000));
     assertEquals(still, clock.time(), 0);
-    assertTrue("Saut", clock.update(60, true, 60_000_000));
+    assertTrue(clock.update(60, true, 60_000_000), "Saut");
     assertEquals(60, clock.time(), 0);
     clock.restart();
     assertTrue(clock.update(60.02, true, 80_000_000));

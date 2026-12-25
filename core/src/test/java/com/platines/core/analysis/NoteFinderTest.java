@@ -1,13 +1,13 @@
 package com.platines.core.analysis;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.platines.core.game.SongMap;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class NoteFinderTest {
   private static final double[] FREQUENCIES = {60, 300, 1500, 6000};
@@ -61,18 +61,18 @@ public class NoteFinderTest {
     List<SongMap.Note> notes = map.notes(SongMap.Difficulty.NORMAL);
     assertEquals(HITS, notes.size());
     for (int i = 0; i < HITS; i++) {
-      assertEquals("instant " + i, time(i), notes.get(i).time(), 0.010);
-      assertEquals("piste " + i, lane(i), notes.get(i).lane());
+      assertEquals(time(i), notes.get(i).time(), 0.010, "instant " + i);
+      assertEquals(lane(i), notes.get(i).lane(), "piste " + i);
     }
     // Difficile permet les accords : une attaque qui déborde sur une autre bande en fait un.
     List<SongMap.Note> hard = map.notes(SongMap.Difficulty.HARD);
     for (int i = 0; i < HITS; i++) {
       int wanted = i;
       assertTrue(
-          "frappe " + i,
           hard.stream()
               .anyMatch(
-                  n -> n.lane() == lane(wanted) && Math.abs(n.time() - time(wanted)) <= 0.010));
+                  n -> n.lane() == lane(wanted) && Math.abs(n.time() - time(wanted)) <= 0.010),
+          "frappe " + i);
     }
     // Facile s'arrête à 1,2 note par seconde.
     assertEquals(50, map.notes(SongMap.Difficulty.EASY).size());
@@ -101,7 +101,7 @@ public class NoteFinderTest {
     }
     List<SongMap.Note> notes = finder.finish(120).notes(SongMap.Difficulty.NORMAL);
     List<SongMap.Note> held = notes.stream().filter(n -> n.length() > 0).toList();
-    assertEquals(notes.toString(), 1, held.size());
+    assertEquals(1, held.size(), notes.toString());
     assertEquals(4, held.get(0).time(), 0.02);
     assertEquals(2, held.get(0).lane());
     assertEquals(1.5, held.get(0).length(), 0.12);

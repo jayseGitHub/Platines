@@ -1,6 +1,6 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assume.assumeNotNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.platines.core.Decoder;
@@ -34,9 +34,8 @@ import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.JToolTip;
 import javax.swing.SwingUtilities;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Dessine chaque contrôle de la vraie fenêtre, avec son infobulle réelle, et écrit une page {@code
@@ -47,7 +46,7 @@ import org.junit.rules.TemporaryFolder;
  * -Dplatines.lang}.
  */
 public class GalleryTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   static final double SCALE = 2;
   private static final Decoder SOUND =
@@ -102,10 +101,10 @@ public class GalleryTest {
   @Test
   public void gallery() throws Exception {
     String target = System.getProperty("platines.shots");
-    assumeNotNull(target);
+    assumeTrue(target != null);
     Path out = Path.of(target);
     Files.createDirectories(out);
-    SqliteStore store = new SqliteStore(tmp.getRoot().toPath().resolve("g.db"));
+    SqliteStore store = new SqliteStore(tmp.resolve("g.db"));
     Method put =
         SqliteStore.class.getDeclaredMethod(
             "putFile",
@@ -125,7 +124,7 @@ public class GalleryTest {
         () -> {
           try {
             FlatDarkLaf.setup();
-            app = new App(store, tmp.getRoot().toPath(), SOUND, List.of("Enceintes", "JBL"));
+            app = new App(store, tmp, SOUND, List.of("Enceintes", "JBL"));
             take(store);
           } catch (Exception e) {
             throw new IllegalStateException(e);

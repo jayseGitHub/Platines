@@ -1,12 +1,12 @@
 package com.platines.core.tags;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TagWriterTest {
   private final TagValues values = new TagValues(124, "F#m", -6.5);
@@ -41,12 +41,12 @@ public class TagWriterTest {
     String other = frame("TXXX", "\0AUTRE\0x");
     byte[] before = mp3(priv + frame("TBPM", "\u000099") + other, 300);
     byte[] after = TagWriter.rewrite("a.mp3", before, values);
-    assertEquals("même taille : l'audio ne bouge pas", before.length, after.length);
+    assertEquals(before.length, after.length, "même taille : l'audio ne bouge pas");
     assertTrue(text(after).endsWith(AUDIO));
     assertTrue(text(after).contains(priv + other + frame("TBPM", "\u0000124")));
     assertTrue(text(after).contains(frame("TXXX", "\0REPLAYGAIN_TRACK_GAIN\0-6.50 dB")));
     assertFalse(text(after).contains("99"));
-    assertNull("rien à refaire", TagWriter.rewrite("a.mp3", after, values));
+    assertNull(TagWriter.rewrite("a.mp3", after, values), "rien à refaire");
   }
 
   @Test
@@ -121,7 +121,7 @@ public class TagWriterTest {
     byte[] before = ogg(254 * 255 - 70);
     assertEquals(2, Vorbis.little(before, before.length - (27 + 1 + 12) + 18));
     byte[] after = TagWriter.rewrite("a.ogg", before, values);
-    assertNull("se relit, CRC compris", TagWriter.rewrite("a.ogg", after, values));
+    assertNull(TagWriter.rewrite("a.ogg", after, values), "se relit, CRC compris");
     assertEquals(3, Vorbis.little(after, after.length - (27 + 1 + 12) + 18));
   }
 }

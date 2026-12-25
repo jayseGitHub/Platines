@@ -1,23 +1,23 @@
 package com.platines.desktop;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.platines.core.Output;
 import com.platines.core.Output.Role;
 import com.platines.core.Side;
 import com.platines.core.Track;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Aucun de ces tests n'ouvre de vraie sortie audio. */
 public class DesktopTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   private Path db() {
-    return tmp.getRoot().toPath().resolve("test.db");
+    return tmp.resolve("test.db");
   }
 
   @Test
@@ -65,7 +65,7 @@ public class DesktopTest {
 
   @Test
   public void gameNotesAreKeptUntilTheFileOrItsBpmChanges() throws Exception {
-    Path music = tmp.getRoot().toPath().resolve("clics.wav");
+    Path music = tmp.resolve("clics.wav");
     byte[] pcm = new byte[44100 * 2 * 4];
     for (int i = 0; i < pcm.length; i += 2) pcm[i + 1] = (byte) (i / 2 % 22050 < 800 ? 90 : 0);
     var format = new javax.sound.sampled.AudioFormat(44100, 16, 1, true, false);
@@ -74,7 +74,7 @@ public class DesktopTest {
             new java.io.ByteArrayInputStream(pcm), format, pcm.length / 2),
         javax.sound.sampled.AudioFileFormat.Type.WAVE,
         music.toFile());
-    Path broken = java.nio.file.Files.writeString(tmp.getRoot().toPath().resolve("x.mp3"), "rien");
+    Path broken = java.nio.file.Files.writeString(tmp.resolve("x.mp3"), "rien");
     try (SqliteStore s = new SqliteStore(db())) {
       s.putFile("clics.wav", 1, 1, "", "clics", "", 4);
       s.putFile("x.mp3", 1, 1, "", "x", "", 4);
@@ -230,7 +230,8 @@ public class DesktopTest {
 
   @Test
   public void musicIsStoredRelativeAndOtherFoldersInFull() throws Exception {
-    Path root = tmp.newFolder("Music").toPath(), usb = tmp.newFolder("usb").toPath();
+    Path root = Files.createDirectory(tmp.resolve("Music")),
+        usb = Files.createDirectory(tmp.resolve("usb"));
     wav(root.resolve("a.wav"));
     Path b = wav(usb.resolve("album/b.wav"));
     try (SqliteStore s = new SqliteStore(db())) {
@@ -245,8 +246,8 @@ public class DesktopTest {
 
   @Test
   public void aSingleAddedFileStaysUntilItIsDeleted() throws Exception {
-    Path root = tmp.newFolder("Music").toPath();
-    Path one = wav(tmp.newFolder("ailleurs").toPath().resolve("seul.wav"));
+    Path root = Files.createDirectory(tmp.resolve("Music"));
+    Path one = wav(Files.createDirectory(tmp.resolve("ailleurs")).resolve("seul.wav"));
     wav(one.resolveSibling("pas-demande.wav"));
     try (SqliteStore s = new SqliteStore(db())) {
       Scanner.add(root, List.of(one), s, m -> {});
@@ -260,7 +261,8 @@ public class DesktopTest {
 
   @Test
   public void anUnpluggedFolderKeepsItsTracks() throws Exception {
-    Path root = tmp.newFolder("Music").toPath(), usb = tmp.newFolder("usb").toPath();
+    Path root = Files.createDirectory(tmp.resolve("Music")),
+        usb = Files.createDirectory(tmp.resolve("usb"));
     wav(usb.resolve("b.wav"));
     try (SqliteStore s = new SqliteStore(db())) {
       Scanner.add(root, List.of(usb), s, m -> {});
@@ -273,9 +275,9 @@ public class DesktopTest {
 
   @Test
   public void mixxxTracksOutsideMusicAreImportedToo() throws Exception {
-    Path root = tmp.newFolder("Music").toPath();
-    Path far = wav(tmp.newFolder("disque").toPath().resolve("loin.wav"));
-    Path mixxx = tmp.getRoot().toPath().resolve("mixxxdb.sqlite");
+    Path root = Files.createDirectory(tmp.resolve("Music"));
+    Path far = wav(Files.createDirectory(tmp.resolve("disque")).resolve("loin.wav"));
+    Path mixxx = tmp.resolve("mixxxdb.sqlite");
     try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + mixxx);
         var st = c.createStatement()) {
       st.execute(
@@ -306,10 +308,10 @@ public class DesktopTest {
 
   @Test
   public void aFileThatIsNotAMixxxDatabaseIsRefused() throws Exception {
-    Path fake = tmp.newFile("notes.sqlite").toPath();
+    Path fake = Files.createFile(tmp.resolve("notes.sqlite"));
     java.nio.file.Files.writeString(fake, "bonjour");
     try (SqliteStore s = new SqliteStore(db())) {
-      MixxxImport.run(fake, tmp.getRoot().toPath(), s);
+      MixxxImport.run(fake, tmp, s);
       fail();
     } catch (java.io.IOException e) {
       assertEquals("error.notMixxx", ((UserException) e).key());

@@ -10,11 +10,12 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 dependencies {
-    testImplementation libs.junit
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.launcher
 }
 
 test {
-    useJUnit()
+    useJUnitPlatform()
     testLogging {
         events 'failed'
         exceptionFormat 'full'

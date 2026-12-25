@@ -1,11 +1,11 @@
 package com.platines.core;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ResamplerTest {
   @Test
@@ -28,7 +28,7 @@ public class ResamplerTest {
     float peak = 0;
     float[] out = convert(44100, 22050, 16000, 44100);
     for (int i = 100; i < out.length - 100; i++) peak = Math.max(peak, Math.abs(out[i]));
-    assertTrue("Repli : " + peak, peak < 0.05f);
+    assertTrue(peak < 0.05f, "Repli : " + peak);
   }
 
   private static float[] convert(int from, int to, double hz, int count) {

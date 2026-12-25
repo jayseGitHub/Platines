@@ -1,11 +1,11 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.Frame;
 import java.awt.Rectangle;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class WindowPlaceTest {
   private final Rectangle laptop = new Rectangle(0, 0, 1920, 1080),

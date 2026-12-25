@@ -1,6 +1,6 @@
 package com.platines.core;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class SessionTest {
   /** Source constante à 0,5, de la durée du morceau. */
@@ -263,7 +263,7 @@ public class SessionTest {
     next.togglePlay(Side.LEFT);
     assertTrue(again.deck(Side.LEFT).playing());
     assertTrue(again.deck(Side.RIGHT).playing());
-    assertEquals("Le crossfader ne saute pas", 1, again.crossfader(), 1e-9);
+    assertEquals(1, again.crossfader(), 1e-9, "Le crossfader ne saute pas");
   }
 
   @Test
@@ -357,9 +357,9 @@ public class SessionTest {
     m.setPlaying(m.deck(Side.LEFT), false);
     for (int i = 0; i < 3; i++) m.render(out, cue, 512);
     float soon = m.deck(Side.LEFT).levelLeft();
-    assertTrue("encore haut : " + soon, soon > 0.65 && soon < 0.8);
+    assertTrue(soon > 0.65 && soon < 0.8, "encore haut : " + soon);
     for (int i = 0; i < 400; i++) m.render(out, cue, 512);
-    assertTrue("puis retombé", m.deck(Side.LEFT).levelLeft() < 0.01);
+    assertTrue(m.deck(Side.LEFT).levelLeft() < 0.01, "puis retombé");
   }
 
   @Test
@@ -795,7 +795,7 @@ public class SessionTest {
       for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
         String code = Files.readString(p);
         for (String banned : List.of("javax.sound", "java.awt", "javax.swing", "java.sql"))
-          assertFalse(p + " utilise " + banned, code.contains("import " + banned));
+          assertFalse(code.contains("import " + banned), p + " utilise " + banned);
       }
     }
   }

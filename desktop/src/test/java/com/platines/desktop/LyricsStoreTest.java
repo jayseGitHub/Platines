@@ -1,24 +1,24 @@
 package com.platines.desktop;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.platines.core.Lyrics;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Paroles : base et dialogue avec le transcripteur, sans lancer Python. */
 public class LyricsStoreTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   @Test
   public void lyricsAreKeptUntilTheFileChanges() {
-    var db = tmp.getRoot().toPath().resolve("test.db");
+    var db = tmp.resolve("test.db");
     Lyrics words = new Lyrics(false, List.of(new Lyrics.Line(1.5, 3, "été déjà là")));
     long id;
     try (SqliteStore s = new SqliteStore(db)) {
@@ -54,7 +54,7 @@ public class LyricsStoreTest {
 
   @Test
   public void correctedOrHiddenLyricsSurviveAFileChange() {
-    var db = tmp.getRoot().toPath().resolve("test.db");
+    var db = tmp.resolve("test.db");
     List<Lyrics.Line> lines = List.of(new Lyrics.Line(1, 3, "corrigée"));
     try (SqliteStore s = new SqliteStore(db)) {
       s.putFile("a.mp3", 1, 1, "", "a", "", 60);

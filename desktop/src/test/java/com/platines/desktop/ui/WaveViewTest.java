@@ -1,7 +1,7 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.platines.core.Deck;
 import com.platines.core.Mixer;
@@ -15,8 +15,8 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class WaveViewTest {
   private static final double DURATION = 200;
@@ -24,7 +24,7 @@ public class WaveViewTest {
   private Deck deck;
   private WaveView view;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     System.setProperty("java.awt.headless", "true");
     Mixer mixer =

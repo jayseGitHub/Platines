@@ -1,6 +1,6 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.platines.core.Decoder;
 import com.platines.core.Lyrics;
@@ -12,18 +12,18 @@ import com.platines.core.Track;
 import com.platines.desktop.SqliteStore;
 import java.awt.Component;
 import java.awt.Container;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** La fenêtre des paroles sans l'ouvrir : on appuie sur ses boutons. Paroles inventées. */
 public class LyricsEditorTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   private static final Decoder SILENCE =
       (track, from) ->
@@ -68,7 +68,7 @@ public class LyricsEditorTest {
 
   @Test
   public void correctsListensAndRedoes() throws Exception {
-    try (SqliteStore store = new SqliteStore(tmp.getRoot().toPath().resolve("t.db"))) {
+    try (SqliteStore store = new SqliteStore(tmp.resolve("t.db"))) {
       Mixer mixer = new Mixer(SILENCE);
       Session session = new Session(mixer, store);
       Lyrics before =
@@ -124,14 +124,14 @@ public class LyricsEditorTest {
             assertEquals("Transcription : 10 %", bar.getString());
             editor.waiting(0.9);
             assertEquals(
-                "Une fois lancée, plus d'attente", "Transcription : 10 %", bar.getString());
+                "Transcription : 10 %", bar.getString(), "Une fois lancée, plus d'attente");
             editor.running(0.5);
             assertEquals(500, bar.getValue());
             editor.transcribed(new Lyrics(false, List.of(new Lyrics.Line(1, 2, "toute neuve"))));
             assertFalse(bar.isVisible());
             assertEquals(List.of("toute neuve"), texts(editor));
             button(editor, "save", 0).doClick();
-            assertFalse("une relance n'est pas une correction", saved.get(1).edited());
+            assertFalse(saved.get(1).edited(), "une relance n'est pas une correction");
 
             // La platine joue un autre morceau : on ne le lui retire pas.
             session.load(Side.LEFT, track(2));

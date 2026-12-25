@@ -1,11 +1,11 @@
 package com.platines.core;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class ShuffleTest {
   private static List<Track> library(int artists, int each) {
@@ -38,7 +38,7 @@ public class ShuffleTest {
       List<Track> a = Shuffle.order(all, seed), b = Shuffle.order(all, seed + 1000);
       int same = 0;
       for (int i = 0; i < a.size(); i++) if (a.get(i).equals(b.get(i))) same++;
-      assertTrue("places identiques : " + same, same < a.size() / 20);
+      assertTrue(same < a.size() / 20, "places identiques : " + same);
     }
   }
 
@@ -81,8 +81,8 @@ public class ShuffleTest {
       for (int i = 0; i < mixed.size(); i++) rank[mixed.get(i).thumbs() + 1] += i / (100.0 * 200);
     }
     double down = rank[0], none = rank[1], up = rank[2];
-    assertTrue(up + " < " + none, up < none - 20);
-    assertTrue(none + " < " + down, none < down - 20);
+    assertTrue(up < none - 20, up + " < " + none);
+    assertTrue(none < down - 20, none + " < " + down);
   }
 
   @Test

@@ -2,6 +2,7 @@
 
 ## Non publié — 2026-12-25
 
+- Tests : JUnit 4.13.2 → JUnit 6.1.3 (Jupiter), mêmes cas avant et après.
 - Android : plus de `kotlin-stdlib` dans l'APK (`kotlin.stdlib.default.dependency=false`), rien ne s'en servait.
 - Serveur de debug resynchronisé avec `android-kit` (format seul).
 

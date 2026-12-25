@@ -1,21 +1,20 @@
 package com.platines.desktop;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.platines.core.tags.TagValues;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import org.junit.Assume;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Écriture sur de vrais fichiers fabriqués par ffmpeg (test sauté s'il manque). */
 public class TagFileTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   private Path tone(String name) throws Exception {
-    Path file = tmp.getRoot().toPath().resolve(name);
+    Path file = tmp.resolve(name);
     Process p;
     try {
       p =
@@ -37,7 +36,7 @@ public class TagFileTest {
               .inheritIO()
               .start();
     } catch (java.io.IOException e) {
-      Assume.assumeNoException(e);
+      Assumptions.abort(e.toString());
       return null;
     }
     assertEquals(0, p.waitFor());
@@ -51,22 +50,23 @@ public class TagFileTest {
       Path file = tone(name);
       String format = name.substring(2);
       String audio = TagFile.audioHash(file, format);
-      assertEquals(name, TagFile.Outcome.WRITTEN, TagFile.write(file, values));
+      assertEquals(TagFile.Outcome.WRITTEN, TagFile.write(file, values), name);
       assertEquals(audio, TagFile.audioHash(file, format));
-      assertEquals(name, TagFile.Outcome.UNCHANGED, TagFile.write(file, values));
+      assertEquals(TagFile.Outcome.UNCHANGED, TagFile.write(file, values), name);
     }
-    try (var left = Files.list(tmp.getRoot().toPath())) {
-      assertEquals("pas de copie de travail oubliée", 2, left.count());
+    try (var left = Files.list(tmp)) {
+      assertEquals(2, left.count(), "pas de copie de travail oubliée");
     }
   }
 
   @Test
   public void leavesAloneWhatItCannotWrite() throws Exception {
-    Path file = tmp.newFile("faux.mp3").toPath();
+    Path file = Files.createFile(tmp.resolve("faux.mp3"));
     Files.writeString(file, "ceci n'est pas un MP3");
     TagValues values = new TagValues(124, null, null);
     assertEquals(TagFile.Outcome.FAILED, TagFile.write(file, values));
     assertEquals("ceci n'est pas un MP3", Files.readString(file));
-    assertEquals(TagFile.Outcome.SKIPPED, TagFile.write(tmp.newFile("c.flac").toPath(), values));
+    assertEquals(
+        TagFile.Outcome.SKIPPED, TagFile.write(Files.createFile(tmp.resolve("c.flac")), values));
   }
 }

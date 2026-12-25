@@ -1,6 +1,6 @@
 package com.platines.desktop.ui;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import com.platines.core.Deck;
 import com.platines.core.Decoder;
@@ -22,18 +22,17 @@ import javax.swing.JList;
 import javax.swing.JSlider;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Clique les vrais boutons de la fenêtre, construite sans être affichée. Pas de sortie audio : le
  * mixer est avancé à la main.
  */
 public class ButtonsTest {
-  @Rule public TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   private SqliteStore store;
   private App app;
@@ -57,9 +56,9 @@ public class ButtonsTest {
             public void close() {}
           };
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    Path root = tmp.getRoot().toPath();
+    Path root = tmp;
     store = new SqliteStore(root.resolve("test.db"));
     // putFile est interne au paquet desktop : on remplit la base comme le ferait un scan.
     Method put =
@@ -82,12 +81,12 @@ public class ButtonsTest {
   }
 
   private void build() {
-    app = new App(store, tmp.getRoot().toPath(), CONSTANT, List.of("Enceintes", "JBL"));
+    app = new App(store, tmp, CONSTANT, List.of("Enceintes", "JBL"));
     mixer = app.mixer();
     session = app.session();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     store.close();
   }
@@ -133,7 +132,7 @@ public class ButtonsTest {
 
   private void click(Component root, String text) {
     AbstractButton b = button(root, text);
-    assertTrue("« " + text + " » est grisé", b.isEnabled());
+    assertTrue(b.isEnabled(), "« " + text + " » est grisé");
     b.doClick(0);
     app.tick();
   }
@@ -177,18 +176,18 @@ public class ButtonsTest {
     click(panel(side), "Suivant");
     run(2);
     assertEquals(tracks.get(1).id(), d.track().id());
-    assertTrue("Suivant enchaîne sur la même platine", d.playing());
-    assertFalse("Suivant ne lance pas l'autre platine", other.playing());
+    assertTrue(d.playing(), "Suivant enchaîne sur la même platine");
+    assertFalse(other.playing(), "Suivant ne lance pas l'autre platine");
 
     click(panel(side), "Pause");
     run(2);
-    assertFalse("Pause tient", d.playing());
+    assertFalse(d.playing(), "Pause tient");
     assertFalse(other.playing());
 
     click(panel(side), "Début");
     run(2);
     assertEquals(0, d.position(), 0.01);
-    assertFalse("Début ne relance pas", d.playing());
+    assertFalse(d.playing(), "Début ne relance pas");
     assertFalse(other.playing());
 
     click(panel(side), "Lecture");
@@ -198,7 +197,7 @@ public class ButtonsTest {
     click(panel(side), "Éjecter");
     run(2);
     assertNull(d.track());
-    assertFalse("Éjecter ne lance pas l'autre platine", other.playing());
+    assertFalse(other.playing(), "Éjecter ne lance pas l'autre platine");
   }
 
   @Test
@@ -303,9 +302,9 @@ public class ButtonsTest {
           form.panel.doLayout();
           for (int i = 0; i < labels.size(); i++)
             assertEquals(
-                "Largeur de « " + labels.get(i).getText() + " »",
                 (int) heights.get(i),
-                labels.get(i).getWidth());
+                labels.get(i).getWidth(),
+                "Largeur de « " + labels.get(i).getText() + " »");
           try {
             javax.swing.UIManager.setLookAndFeel(
                 javax.swing.UIManager.getCrossPlatformLookAndFeelClassName());
@@ -382,12 +381,12 @@ public class ButtonsTest {
           startPlaying(Side.LEFT, false);
           language("Français").doClick(0);
           assertTrue(
-              "Recliquer la langue en cours la laisse cochée", language("Français").isSelected());
+              language("Français").isSelected(), "Recliquer la langue en cours la laisse cochée");
           language("English").doClick(0);
           assertTrue(language("English").isSelected());
           assertFalse(language("Français").isSelected());
           app.tick();
-          assertTrue("La musique ne s'arrête pas", deck(Side.LEFT).playing());
+          assertTrue(deck(Side.LEFT).playing(), "La musique ne s'arrête pas");
           assertTrue(tip(app.left, "play").contains("<b>Pause</b>"));
           assertTrue(tip(app.right, "play").contains("<b>Play</b>"));
           assertTrue(tip(app.right, "eject").contains("<b>Eject</b>"));
@@ -399,7 +398,7 @@ public class ButtonsTest {
                   .anyMatch(b -> "Audio outputs…".equals(b.getText())));
           assertEquals("Artist", all(app.library, JTable.class).get(0).getModel().getColumnName(0));
           click(app.left, "Pause");
-          assertFalse("Les nouveaux boutons sont branchés", deck(Side.LEFT).playing());
+          assertFalse(deck(Side.LEFT).playing(), "Les nouveaux boutons sont branchés");
           build();
           assertTrue(tip(app.left, "eject").contains("<b>Eject</b>"));
           language("Français").doClick(0);
@@ -482,13 +481,13 @@ public class ButtonsTest {
             assertTrue(table.getRowSorter().getSortKeys().isEmpty());
             seen.add(listedTitles());
           }
-          assertTrue("Les clics donnent des ordres différents", seen.size() > 10);
+          assertTrue(seen.size() > 10, "Les clics donnent des ordres différents");
           assertNotNull(button(app.library, "orderMenu"));
 
           List<Object> shuffled = listedTitles();
           table.selectAll();
           for (int i = 0; i < 90; i++) app.tick();
-          assertEquals("La relecture de la base ne défait rien", shuffled, listedTitles());
+          assertEquals(shuffled, listedTitles(), "La relecture de la base ne défait rien");
           assertEquals(6, table.getSelectedRowCount());
 
           click(app.library, "Scinder en deux");
@@ -497,7 +496,7 @@ public class ButtonsTest {
               session.queue(Side.LEFT).stream().map(t -> (Object) t.title()).toList());
 
           build();
-          assertEquals("L'ordre survit au redémarrage", shuffled, listedTitles());
+          assertEquals(shuffled, listedTitles(), "L'ordre survit au redémarrage");
           orderItem("alpha").doClick(0);
           app.tick();
           assertEquals(alphabetical, listedTitles());
@@ -516,7 +515,7 @@ public class ButtonsTest {
     edt(
         () -> {
           app.tick();
-          assertFalse("Platine vide", thumb(Side.LEFT, "like").isEnabled());
+          assertFalse(thumb(Side.LEFT, "like").isEnabled(), "Platine vide");
           session.load(Side.LEFT, tracks.get(0));
           session.load(Side.RIGHT, tracks.get(1));
           app.tick();
@@ -532,17 +531,17 @@ public class ButtonsTest {
 
           thumb(Side.LEFT, "dislike").doClick(0);
           app.tick();
-          assertFalse("Un seul pouce à la fois", thumb(Side.LEFT, "like").isSelected());
+          assertFalse(thumb(Side.LEFT, "like").isSelected(), "Un seul pouce à la fois");
           assertEquals(-1, table.getValueAt(0, 8));
           thumb(Side.LEFT, "dislike").doClick(0);
           app.tick();
-          assertFalse("Recliquer retire l'avis", thumb(Side.LEFT, "dislike").isSelected());
+          assertFalse(thumb(Side.LEFT, "dislike").isSelected(), "Recliquer retire l'avis");
           assertEquals(0, table.getValueAt(0, 8));
 
           app.save();
           build();
           app.tick();
-          assertTrue("L'avis survit au redémarrage", thumb(Side.RIGHT, "dislike").isSelected());
+          assertTrue(thumb(Side.RIGHT, "dislike").isSelected(), "L'avis survit au redémarrage");
         });
   }
 
@@ -569,7 +568,7 @@ public class ButtonsTest {
           JTable table = new JTable();
           window.add(new javax.swing.JScrollPane(table));
           FileDrop.install(window, got::add);
-          java.io.File file = tmp.getRoot();
+          java.io.File file = tmp.toFile();
           var dropped =
               new java.awt.datatransfer.Transferable() {
                 public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
@@ -606,7 +605,7 @@ public class ButtonsTest {
           assertEquals("", deck(Side.LEFT).route());
           assertEquals("JBL", store.setting("output.RIGHT", ""));
           build();
-          assertEquals("Le choix survit au redémarrage", "JBL", deck(Side.RIGHT).route());
+          assertEquals("JBL", deck(Side.RIGHT).route(), "Le choix survit au redémarrage");
         });
   }
 
@@ -772,8 +771,8 @@ public class ButtonsTest {
           String tip =
               table.getToolTipText(
                   new MouseEvent(table, MouseEvent.MOUSE_MOVED, 0, 0, r.x + 3, r.y + 3, 0, false));
-          assertTrue(tip, tip.startsWith("Écouté le 20"));
-          assertTrue(tip, tip.endsWith("En entier"));
+          assertTrue(tip.startsWith("Écouté le 20"), tip);
+          assertTrue(tip.endsWith("En entier"), tip);
         });
   }
 
