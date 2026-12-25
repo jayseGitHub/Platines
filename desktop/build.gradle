@@ -116,6 +116,7 @@ tasks.register('pcImage', Exec) {
     }
     executable "${System.getProperty('java.home')}/bin/jpackage"
     args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.19.0',
+            '--icon', file('src/main/resources/icon/app.ico').path,
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),
             '--java-options', '--enable-native-access=ALL-UNNAMED',

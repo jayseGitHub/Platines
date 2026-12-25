@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par pc-kit/tools/icons.py : ne pas retoucher ici. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.35"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M74.91,54.84 C74.91,67.31 64.80,77.42 52.33,77.42 C39.86,77.42 29.75,67.31 29.75,54.84 C29.75,42.37 39.86,32.26 52.33,32.26 C64.80,32.26 74.91,42.37 74.91,54.84 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.51"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M63.20,54.84 C63.20,60.84 58.33,65.71 52.33,65.71 C46.32,65.71 41.46,60.84 41.46,54.84 C41.46,48.83 46.32,43.96 52.33,43.96 C58.33,43.96 63.20,48.83 63.20,54.84 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M55.67,54.84 C55.67,56.68 54.17,58.18 52.33,58.18 C50.48,58.18 48.98,56.68 48.98,54.84 C48.98,52.99 50.48,51.49 52.33,51.49 C54.17,51.49 55.67,52.99 55.67,54.84 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.35"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M74.91,33.93 L74.07,51.49 L66.54,63.20" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M79.93,33.93 C79.93,36.70 77.68,38.95 74.91,38.95 C72.14,38.95 69.89,36.70 69.89,33.93 C69.89,31.16 72.14,28.91 74.91,28.91 C77.68,28.91 79.93,31.16 79.93,33.93 Z" />
+</vector>

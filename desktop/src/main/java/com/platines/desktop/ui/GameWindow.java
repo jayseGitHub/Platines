@@ -35,6 +35,7 @@ final class GameWindow extends JFrame {
       Function<Runnable, GamePanel> panel,
       Consumer<GameWindow> closed) {
     super(Texts.t("game.title"));
+    setIconImages(AppIcon.all());
     this.store = store;
     this.worker = worker;
     this.panel = panel.apply(this::dispose);

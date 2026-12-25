@@ -61,6 +61,11 @@ public final class App {
             return t;
           });
   private final JFrame frame = new JFrame("Platines");
+
+  {
+    frame.setIconImages(AppIcon.all());
+  }
+
   private final JLabel status = new JLabel(" ");
   private java.awt.Font statusFont;
   private final JLabel notice = new JLabel();
