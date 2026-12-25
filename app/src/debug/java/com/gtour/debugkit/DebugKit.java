@@ -46,8 +46,8 @@ import org.json.JSONObject;
  *
  * <p>Déclarée comme {@code provider} dans le manifeste de la variante debug : Android la crée au
  * lancement, le code principal ne la connaît pas et la version release ne la contient pas. Elle
- * n'écoute que si {@code files/api.enable} existe (écrit par {@code tools/android.py} via
- * run-as), et seulement sur la boucle locale du téléphone ({@code adb forward}).
+ * n'écoute que si {@code files/api.enable} existe (écrit par {@code tools/android.py} via run-as),
+ * et seulement sur la boucle locale du téléphone ({@code adb forward}).
  *
  * <pre>
  * GET  /health                  200 dès qu'un écran est affiché, 503 avant

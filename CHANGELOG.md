@@ -1,5 +1,10 @@
 # Changelog
 
+## Non publié — 2026-12-25
+
+- Android : plus de `kotlin-stdlib` dans l'APK (`kotlin.stdlib.default.dependency=false`), rien ne s'en servait.
+- Serveur de debug resynchronisé avec `android-kit` (format seul).
+
 ## 0.19.0 — 2026-12-25
 
 - **Quatre pistes** : les notes sont enregistrées dans la base et relues ensuite (PC et Android) ;
