@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0 — 2026-12-25
+
+- Android, **Morceaux** : à côté de Mélanger, **Scinder en deux** répartit toute la liste affichée
+  (recherche et mélange compris), un morceau sur deux, à la suite des files gauche et droite ; il
+  annonce la taille qu'auront les files et demande confirmation
+- Android : les files de plus de mille morceaux s'enregistrent plus vite
+
 ## 0.20.0 — 2026-12-25
 
 - Android : la barre du bas passe en pictos, avec un écran pour chaque file (File gauche à gauche,

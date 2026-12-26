@@ -93,10 +93,17 @@ final class QueueScreen extends LinearLayout {
   /** La file change sous l'écran : Auto DJ et « Suivant » prennent le premier morceau. */
   void refresh() {
     List<Track> now = player.session.queue(side);
-    if (now.equals(shown)) return;
+    if (same(now, shown)) return;
     selected = follow(shown, now, selected);
     shown = now;
     redraw();
+  }
+
+  /** Les mêmes morceaux aux mêmes places : une file peut en compter des milliers. */
+  private static boolean same(List<Track> a, List<Track> b) {
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); i++) if (a.get(i) != b.get(i)) return false;
+    return true;
   }
 
   /** Où est passé le morceau choisi ; -1 s'il a quitté la file ou si on ne peut pas le savoir. */

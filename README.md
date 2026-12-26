@@ -176,7 +176,8 @@ qu'Android recense est listé, plus les fichiers posés dans
 - **File gauche** et **File droite** (les deux bouts de la barre du bas) : toucher un morceau, puis
   le monter, le descendre, le charger sur la platine ou le retirer ; la corbeille vide la file.
 - **Morceaux** : ◀ ▶ ajoutent à la file de gauche ou de droite, toucher la ligne permet aussi de
-  charger ou de noter. Le mélange s'annule par un appui long.
+  charger ou de noter. Le mélange s'annule par un appui long. **Scinder en deux**, à côté, répartit
+  toute la liste affichée entre les deux files, un morceau sur deux, après confirmation.
 - **Quatre pistes** : plein écran, un doigt par colonne sur le bas de l'écran. Toucher l'écran
   relance après une pause. Niveau, jeu automatique, fond et latence sous le bouton des réglages.
 - La musique continue écran éteint ou application quittée (notification), se coupe quand le casque

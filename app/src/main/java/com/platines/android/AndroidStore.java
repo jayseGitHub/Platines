@@ -208,8 +208,13 @@ final class AndroidStore implements Store {
     db.beginTransaction();
     try {
       run("DELETE FROM queue WHERE side=?", side.ordinal());
-      for (int i = 0; i < ids.size(); i++)
-        run("INSERT INTO queue VALUES(?,?,?)", side.ordinal(), i, ids.get(i));
+      // Une seule requête préparée : une file répartie compte plus de mille lignes.
+      try (SQLiteStatement insert = db.compileStatement("INSERT INTO queue VALUES(?,?,?)")) {
+        for (int i = 0; i < ids.size(); i++) {
+          bind(insert, new Object[] {side.ordinal(), i, ids.get(i)});
+          insert.executeInsert();
+        }
+      }
       db.setTransactionSuccessful();
     } finally {
       db.endTransaction();

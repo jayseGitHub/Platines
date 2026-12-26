@@ -29,7 +29,8 @@ final class Icon extends Drawable {
     UP,
     DOWN,
     LOAD,
-    CLEAR
+    CLEAR,
+    SPLIT
   }
 
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -183,6 +184,22 @@ final class Icon extends Drawable {
         canvas.drawCircle(12, 17, 4.5f, paint);
         paint.setStyle(Paint.Style.FILL_AND_STROKE);
         canvas.drawCircle(12, 17, 0.8f, paint);
+      }
+      // Comme sur PC : une tige qui fourche vers la file rose et la file bleue.
+      case SPLIT -> {
+        int own = paint.getColor();
+        paint.setStyle(Paint.Style.STROKE);
+        path.moveTo(12, 21);
+        path.lineTo(12, 13.5f);
+        path.lineTo(6, 7.5f);
+        path.moveTo(12, 13.5f);
+        path.lineTo(18, 7.5f);
+        canvas.drawPath(path, paint);
+        paint.setColor(Ui.LEFT);
+        triangle(canvas, 3, 3, 3, 10, 10, 3);
+        paint.setColor(Ui.RIGHT);
+        triangle(canvas, 21, 3, 21, 10, 14, 3);
+        paint.setColor(own);
       }
       case CLEAR -> {
         paint.setStyle(Paint.Style.STROKE);

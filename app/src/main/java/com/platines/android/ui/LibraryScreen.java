@@ -14,6 +14,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 import com.platines.android.Player;
 import com.platines.android.Texts;
 import com.platines.core.Search;
@@ -23,13 +24,13 @@ import com.platines.core.Track;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Les morceaux du téléphone : chercher, mélanger, envoyer à gauche ou à droite. */
+/** Les morceaux du téléphone : chercher, mélanger, envoyer à gauche, à droite ou sur les deux. */
 final class LibraryScreen extends LinearLayout {
   private final Player player;
   private final Runnable allow;
   private final Search search;
   private final EditText typed;
-  private final ImageButton shuffle;
+  private final ImageButton shuffle, split;
   private final Button grant;
   private final TextView empty;
   private final LinearLayout nothing;
@@ -75,6 +76,11 @@ final class LibraryScreen extends LinearLayout {
           return true;
         });
     top.addView(shuffle, new LayoutParams(Ui.dp(context, 48), Ui.dp(context, 48)));
+    split = Ui.icon(context, Icon.Kind.SPLIT, Texts.t("tip.split.title"));
+    split.setOnClickListener(v -> confirmSplit());
+    LayoutParams apart = new LayoutParams(Ui.dp(context, 48), Ui.dp(context, 48));
+    apart.setMarginStart(pad);
+    top.addView(split, apart);
     addView(top);
 
     nothing = new LinearLayout(context);
@@ -129,8 +135,32 @@ final class LibraryScreen extends LinearLayout {
       found.removeIf(search.matching(words).negate());
       shown = found;
     }
+    split.setEnabled(!shown.isEmpty());
+    split.setAlpha(shown.isEmpty() ? 0.35f : 1);
     adapter.notifyDataSetChanged();
     if (grant.getVisibility() == GONE) nothing.setVisibility(all.isEmpty() ? VISIBLE : GONE);
+  }
+
+  /**
+   * Toute la liste affichée (recherche et mélange compris), un morceau sur deux dans chaque file, à
+   * la suite de ce qui y est. Demande d'abord : sans recherche, c'est toute la bibliothèque.
+   */
+  private void confirmSplit() {
+    List<Track> these = List.copyOf(shown);
+    int left = player.session.queue(Side.LEFT).size() + (these.size() + 1) / 2;
+    int right = player.session.queue(Side.RIGHT).size() + these.size() / 2;
+    String after = Texts.t("queue.left", left) + "\n" + Texts.t("queue.right", right);
+    new AlertDialog.Builder(getContext(), android.R.style.Theme_Material_Dialog_Alert)
+        .setTitle(Texts.t("tip.split.title"))
+        .setMessage(after)
+        .setPositiveButton(
+            Texts.t("swing.OptionPane.okButtonText"),
+            (dialog, w) -> {
+              player.session.split(these);
+              Toast.makeText(getContext(), after, Toast.LENGTH_SHORT).show();
+            })
+        .setNegativeButton(Texts.t("swing.OptionPane.cancelButtonText"), null)
+        .show();
   }
 
   private void choose(Track t) {
