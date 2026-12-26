@@ -11,7 +11,6 @@ import com.platines.android.Texts;
 import com.platines.core.Deck;
 import com.platines.core.Side;
 import com.platines.core.Track;
-import java.util.function.Consumer;
 
 /** Les deux platines l'une au-dessus de l'autre, le crossfader entre elles. */
 final class DecksScreen extends LinearLayout {
@@ -19,12 +18,10 @@ final class DecksScreen extends LinearLayout {
   private final DeckCard left, right;
   private final Fader crossfader;
   private final Button auto;
-  private final Consumer<Side> openQueue;
 
-  DecksScreen(Context context, Player player, Consumer<Side> openQueue) {
+  DecksScreen(Context context, Player player) {
     super(context);
     this.player = player;
-    this.openQueue = openQueue;
     setOrientation(VERTICAL);
     int pad = Ui.dp(context, 8);
     setPadding(pad, pad, pad, pad);
@@ -84,7 +81,6 @@ final class DecksScreen extends LinearLayout {
     private final TextView title, artist, time;
     private final ImageButton play, like, dislike;
     private final Icon playIcon, likeIcon, dislikeIcon;
-    private final Button queue;
     private final WaveStrip wave;
 
     DeckCard(Side side, int color) {
@@ -129,8 +125,9 @@ final class DecksScreen extends LinearLayout {
       addView(wave, strip);
 
       LinearLayout transport = new LinearLayout(c);
-      LayoutParams button = new LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
-      button.setMarginEnd(Ui.dp(c, 6));
+      transport.setGravity(Gravity.CENTER_HORIZONTAL);
+      LayoutParams button = new LayoutParams(Ui.dp(c, 56), Ui.dp(c, 48));
+      button.setMargins(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
       play = Ui.icon(c, Icon.Kind.PLAY, Texts.t("tip.play.title"));
       playIcon = (Icon) play.getDrawable();
       play.setBackground(Ui.background(c, color, 24));
@@ -147,9 +144,6 @@ final class DecksScreen extends LinearLayout {
       eject.setOnClickListener(v -> player.session.eject(side));
       for (ImageButton b : new ImageButton[] {play, start, next, eject})
         transport.addView(b, button);
-      queue = Ui.button(c, "");
-      queue.setOnClickListener(v -> openQueue.accept(side));
-      transport.addView(queue, new LayoutParams(0, Ui.dp(c, 48), 1));
       addView(transport);
     }
 
@@ -168,10 +162,6 @@ final class DecksScreen extends LinearLayout {
       int vote = player.session.thumbs(side);
       likeIcon.color(vote > 0 ? 0xff5ce18a : Ui.TEXT);
       dislikeIcon.color(vote < 0 ? 0xffff6b6b : Ui.TEXT);
-      set(
-          queue,
-          Texts.t(
-              side == Side.LEFT ? "queue.left" : "queue.right", player.session.queue(side).size()));
     }
 
     private void set(TextView view, String text) {

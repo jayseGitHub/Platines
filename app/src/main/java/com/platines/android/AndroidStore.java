@@ -224,14 +224,18 @@ final class AndroidStore implements Store {
   @Override
   public synchronized long playStarted(long trackId) {
     Instant at = Instant.now();
-    while (run(
-            "INSERT OR IGNORE INTO plays(track_id,started_at,source) VALUES(?,?,'platines')",
-            trackId,
-            at.toString())
-        == 0) at = at.plusNanos(1000);
     long id;
-    try (Cursor c = query("SELECT last_insert_rowid()")) {
-      id = c.moveToNext() ? c.getLong(0) : -1;
+    // executeInsert rend le numéro de la ligne créée. « SELECT last_insert_rowid() » ne convient
+    // pas : avec le journal WAL, la lecture passe par une autre connexion, qui répond 0.
+    try (SQLiteStatement insert =
+        db.compileStatement(
+            "INSERT OR IGNORE INTO plays(track_id,started_at,source) VALUES(?,?,'platines')")) {
+      while (true) {
+        bind(insert, new Object[] {trackId, at.toString()});
+        id = insert.executeInsert();
+        if (id != -1) break;
+        at = at.plusNanos(1000);
+      }
     }
     run("UPDATE tracks SET starts=starts+1 WHERE id=?", trackId);
     return id;

@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
         @Override
         public void run() {
           if (shown == DECKS) decks.refresh();
+          if (shown == LIBRARY) library.refresh();
           if (shown == GAME) game.refresh();
           if (shown == QUEUE_LEFT) leftQueue.refresh();
           if (shown == QUEUE_RIGHT) rightQueue.refresh();
@@ -84,8 +85,7 @@ public final class MainActivity extends Activity {
     }
     root.addView(tabBar);
 
-    decks =
-        new DecksScreen(this, player, side -> show(side == Side.LEFT ? QUEUE_LEFT : QUEUE_RIGHT));
+    decks = new DecksScreen(this, player);
     leftQueue = new QueueScreen(this, player, Side.LEFT);
     rightQueue = new QueueScreen(this, player, Side.RIGHT);
     library = new LibraryScreen(this, player, this::askPermission);

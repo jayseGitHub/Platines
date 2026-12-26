@@ -30,7 +30,8 @@ final class Icon extends Drawable {
     DOWN,
     LOAD,
     CLEAR,
-    SPLIT
+    SPLIT,
+    HISTORY
   }
 
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -200,6 +201,18 @@ final class Icon extends Drawable {
         paint.setColor(Ui.RIGHT);
         triangle(canvas, 21, 3, 21, 10, 14, 3);
         paint.setColor(own);
+      }
+      // Comme sur PC : une horloge qu'on remonte.
+      case HISTORY -> {
+        paint.setStyle(Paint.Style.STROKE);
+        canvas.drawArc(4, 4, 21, 21, -135, -270, false, paint);
+        triangle(canvas, 1.2f, 5.2f, 8.6f, 4.4f, 4.4f, 11.4f);
+        paint.setStyle(Paint.Style.STROKE);
+        path.rewind();
+        path.moveTo(12.5f, 8);
+        path.lineTo(12.5f, 12.5f);
+        path.lineTo(16, 14.5f);
+        canvas.drawPath(path, paint);
       }
       case CLEAR -> {
         paint.setStyle(Paint.Style.STROKE);

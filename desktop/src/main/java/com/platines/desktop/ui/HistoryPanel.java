@@ -9,9 +9,6 @@ import com.platines.core.Track;
 import java.awt.BorderLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -43,9 +40,6 @@ final class HistoryPanel extends JPanel {
   /** Écoutes chargées d'un coup ; la suite vient en descendant dans la liste. */
   static int pageSize = 500;
 
-  private static final DateTimeFormatter DATE =
-      DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
-
   private final Model model = new Model();
   private final JTable table =
       new JTable(model) {
@@ -55,8 +49,7 @@ final class HistoryPanel extends JPanel {
           if (row < 0) return null;
           HistoryEntry entry = model.rows.get(convertRowIndexToModel(row));
           String how = how(entry);
-          return Texts.t("history.listened", date(entry.startedAt()))
-              + (how.isEmpty() ? "" : " · " + how);
+          return Texts.t("history.listened", entry.date()) + (how.isEmpty() ? "" : " · " + how);
         }
 
         @Override
@@ -242,16 +235,6 @@ final class HistoryPanel extends JPanel {
             return found.test(model.rows.get(entry.getIdentifier()).track());
           }
         });
-  }
-
-  /** Date lisible, à l'heure du PC : Platines garde l'heure UTC, Mixxx celle qu'il a écrite. */
-  static String date(String startedAt) {
-    try {
-      if (startedAt.indexOf('T') > 0) return DATE.format(Instant.parse(startedAt));
-    } catch (java.time.format.DateTimeParseException e) {
-      // on garde le texte
-    }
-    return startedAt.length() >= 16 ? startedAt.substring(0, 16) : startedAt;
   }
 
   private static String how(HistoryEntry e) {

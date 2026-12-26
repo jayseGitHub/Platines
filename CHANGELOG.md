@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.22.0 — 2026-12-25
+
+- Android, **Morceaux** : un bouton **Historique d'écoute** montre ce qui a été joué, le plus récent
+  en haut, avec la date et le type d'écoute ; la recherche, ◀ ▶ et le menu y marchent, avec en plus
+  **Montrer dans la bibliothèque**
+- Android, **Platines** : les boutons **File gauche** et **File droite** sont retirés, les deux bouts
+  de la barre du bas ouvrent les files
+- Android, corrigé : la fin d'une écoute n'était jamais notée (depuis la 0.18.0), donc aucune écoute
+  n'était marquée « En entier » ou « Lancé seul » et le compteur « En entier » restait à zéro. Les
+  écoutes déjà faites restent sans type
+
 ## 0.21.0 — 2026-12-25
 
 - Android, **Morceaux** : à côté de Mélanger, **Scinder en deux** répartit toute la liste affichée
