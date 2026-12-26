@@ -2,8 +2,10 @@ package com.platines.desktop.ui;
 
 import com.platines.core.Deck;
 import com.platines.core.Lyrics;
+import com.platines.core.Playhead;
 import com.platines.core.Side;
 import com.platines.core.Track;
+import com.platines.core.WaveStyle;
 import com.platines.core.analysis.Waveform;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -29,8 +31,8 @@ import javax.swing.JPanel;
 final class WaveView extends JPanel {
   static final double MIN_SPAN = 4, MAX_SPAN = 40;
   // Même zoom pour les deux platines : on compare ce qu'on entend.
-  private static volatile double span = 12;
-  private static final double HEAD = 0.33;
+  private static volatile double span = WaveStyle.SPAN;
+  private static final double HEAD = WaveStyle.HEAD;
 
   private final Deck deck;
   private final WavePainter painter;
@@ -39,9 +41,7 @@ final class WaveView extends JPanel {
   private final Overview overview = new Overview();
   private byte[] peaks;
   private Lyrics lyrics;
-  // Position lissée : le moteur ne la met à jour qu'à chaque tampon audio.
-  private double shown, seen;
-  private long seenAt;
+  private final Playhead playhead = new Playhead();
 
   WaveView(Deck deck, Side side, DoubleConsumer seek) {
     super(new BorderLayout(0, 5));
@@ -87,18 +87,8 @@ final class WaveView extends JPanel {
     return lyrics == null ? new String[] {"", ""} : lyrics.sung(position);
   }
 
-  /** Position à l'écran : celle du moteur, prolongée au fil du temps entre deux tampons. */
   private double position() {
-    double now = deck.position();
-    long t = System.nanoTime();
-    if (now != seen) {
-      seen = now;
-      seenAt = t;
-    }
-    double estimate = deck.playing() ? now + Math.min(0.1, (t - seenAt) / 1e9) : now;
-    // Jamais en arrière tant que ça joue, sauf si on a sauté ailleurs.
-    shown = deck.playing() && estimate < shown && shown - estimate < 0.2 ? shown : estimate;
-    return shown;
+    return playhead.at(deck.position(), deck.playing(), System.nanoTime());
   }
 
   private double duration() {

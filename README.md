@@ -170,8 +170,8 @@ Android 11 ou plus, en portrait. Au premier lancement, autoriser l'accès à la 
 qu'Android recense est listé, plus les fichiers posés dans
 `Android/data/com.platines/files/Music`.
 
-- **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. Toucher l'onde déplace
-  la lecture. Un double appui sur le crossfader le remet au milieu.
+- **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. L'onde zoomée défile
+  comme sur le PC : la glisser, ou toucher le morceau entier en dessous, déplace la lecture. Un double appui sur le crossfader le remet au milieu.
 - **File gauche** et **File droite** (les deux bouts de la barre du bas) : toucher un morceau, puis
   le monter, le descendre, le charger sur la platine ou le retirer ; la corbeille vide la file.
 - **Morceaux** : ◀ ▶ ajoutent à la file de gauche ou de droite, toucher la ligne permet aussi de

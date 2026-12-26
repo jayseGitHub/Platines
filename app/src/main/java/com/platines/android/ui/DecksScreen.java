@@ -81,7 +81,7 @@ final class DecksScreen extends LinearLayout {
     private final TextView title, artist, time;
     private final ImageButton play, like, dislike;
     private final Icon playIcon, likeIcon, dislikeIcon;
-    private final WaveStrip wave;
+    private final WaveView wave;
 
     DeckCard(Side side, int color) {
       super(DecksScreen.this.getContext());
@@ -119,7 +119,11 @@ final class DecksScreen extends LinearLayout {
       addView(time);
 
       wave =
-          new WaveStrip(c, color, seconds -> player.mixer.seek(player.mixer.deck(side), seconds));
+          new WaveView(
+              c,
+              player.mixer.deck(side),
+              side,
+              seconds -> player.mixer.seek(player.mixer.deck(side), seconds));
       LayoutParams strip = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
       strip.setMargins(0, Ui.dp(c, 4), 0, Ui.dp(c, 8));
       addView(wave, strip);
@@ -157,7 +161,7 @@ final class DecksScreen extends LinearLayout {
           t == null
               ? ""
               : Ui.clock(d.position()) + "  ·  -" + Ui.clock(t.duration() - d.position()));
-      wave.show(t, t == null ? null : player.wave(t), d.position());
+      wave.show(t, t == null ? null : player.wave(t));
       playIcon.set(d.playing() ? Icon.Kind.PAUSE : Icon.Kind.PLAY);
       int vote = player.session.thumbs(side);
       likeIcon.color(vote > 0 ? 0xff5ce18a : Ui.TEXT);

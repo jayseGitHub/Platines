@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0 — 2026-12-26
+
+- Android, **Platines** : l'onde du PC. En haut une vue zoomée de 12 s qui défile sous une tête de
+  lecture fixe, avec une ligne par seconde ; en bas le morceau entier et le cadre de la partie
+  visible. Glisser l'onde zoomée ou toucher le morceau entier déplace la lecture quand le doigt se
+  lève
+- PC : même dessin qu'avant, les couleurs et le lissage de la position sont passés dans `core`
+- PC, corrigé : à la reprise après une pause, l'onde sautait d'un dixième de seconde puis se figeait
+  un instant
+
 ## 0.22.0 — 2026-12-25
 
 - Android, **Morceaux** : un bouton **Historique d'écoute** montre ce qui a été joué, le plus récent
