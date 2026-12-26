@@ -171,8 +171,10 @@ qu'Android recense est listé, plus les fichiers posés dans
 `Android/data/com.platines/files/Music`.
 
 - **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. Toucher l'onde déplace
-  la lecture ; le bouton **File** montre la file du côté. Un double appui sur le crossfader le remet
-  au milieu.
+  la lecture ; le bouton **File** ouvre l'écran de la file du côté. Un double appui sur le
+  crossfader le remet au milieu.
+- **File gauche** et **File droite** (les deux bouts de la barre du bas) : toucher un morceau, puis
+  le monter, le descendre, le charger sur la platine ou le retirer ; la corbeille vide la file.
 - **Morceaux** : ◀ ▶ ajoutent à la file de gauche ou de droite, toucher la ligne permet aussi de
   charger ou de noter. Le mélange s'annule par un appui long.
 - **Quatre pistes** : plein écran, un doigt par colonne sur le bas de l'écran. Toucher l'écran

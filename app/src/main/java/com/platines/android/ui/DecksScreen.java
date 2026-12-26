@@ -1,6 +1,5 @@
 package com.platines.android.ui;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.view.Gravity;
 import android.widget.Button;
@@ -12,7 +11,7 @@ import com.platines.android.Texts;
 import com.platines.core.Deck;
 import com.platines.core.Side;
 import com.platines.core.Track;
-import java.util.List;
+import java.util.function.Consumer;
 
 /** Les deux platines l'une au-dessus de l'autre, le crossfader entre elles. */
 final class DecksScreen extends LinearLayout {
@@ -20,10 +19,12 @@ final class DecksScreen extends LinearLayout {
   private final DeckCard left, right;
   private final Fader crossfader;
   private final Button auto;
+  private final Consumer<Side> openQueue;
 
-  DecksScreen(Context context, Player player) {
+  DecksScreen(Context context, Player player, Consumer<Side> openQueue) {
     super(context);
     this.player = player;
+    this.openQueue = openQueue;
     setOrientation(VERTICAL);
     int pad = Ui.dp(context, 8);
     setPadding(pad, pad, pad, pad);
@@ -147,7 +148,7 @@ final class DecksScreen extends LinearLayout {
       for (ImageButton b : new ImageButton[] {play, start, next, eject})
         transport.addView(b, button);
       queue = Ui.button(c, "");
-      queue.setOnClickListener(v -> showQueue());
+      queue.setOnClickListener(v -> openQueue.accept(side));
       transport.addView(queue, new LayoutParams(0, Ui.dp(c, 48), 1));
       addView(transport);
     }
@@ -175,47 +176,6 @@ final class DecksScreen extends LinearLayout {
 
     private void set(TextView view, String text) {
       if (!text.contentEquals(view.getText())) view.setText(text);
-    }
-
-    /** La file de ce côté : toucher un morceau pour le charger, le déplacer ou le retirer. */
-    private void showQueue() {
-      List<Track> tracks = player.session.queue(side);
-      String[] names = new String[tracks.size()];
-      for (int i = 0; i < names.length; i++) {
-        Track t = tracks.get(i);
-        names[i] = t.artist().isEmpty() ? t.title() : t.artist() + " — " + t.title();
-      }
-      new AlertDialog.Builder(getContext(), android.R.style.Theme_Material_Dialog_Alert)
-          .setTitle(queue.getText())
-          .setItems(names, (dialog, i) -> showEntry(i, names[i]))
-          .setNegativeButton(Texts.t("tip.clear.title"), (dialog, w) -> player.session.clear(side))
-          .setPositiveButton(Texts.t("swing.OptionPane.okButtonText"), null)
-          .show();
-    }
-
-    private void showEntry(int index, String name) {
-      String[] actions = {
-        Texts.t(side == Side.LEFT ? "library.loadLeft" : "library.loadRight"),
-        Texts.t("tip.up.title"),
-        Texts.t("tip.down.title"),
-        Texts.t("tip.remove.title")
-      };
-      new AlertDialog.Builder(getContext(), android.R.style.Theme_Material_Dialog_Alert)
-          .setTitle(name)
-          .setItems(
-              actions,
-              (dialog, action) -> {
-                // La file a pu avancer pendant que la fenêtre était ouverte.
-                List<Track> now = player.session.queue(side);
-                if (index >= now.size()) return;
-                if (action == 0) {
-                  player.session.load(side, now.get(index));
-                  player.session.remove(side, index);
-                } else if (action == 3) player.session.remove(side, index);
-                else player.session.move(side, index, index + (action == 1 ? -1 : 1));
-                if (action != 0) showQueue();
-              })
-          .show();
     }
   }
 }

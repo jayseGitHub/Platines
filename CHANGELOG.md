@@ -1,7 +1,11 @@
 # Changelog
 
-## Non publié — 2026-12-25
+## 0.20.0 — 2026-12-25
 
+- Android : la barre du bas passe en pictos, avec un écran pour chaque file (File gauche à gauche,
+  File droite à droite) : toucher un morceau, puis **Monter**, **Descendre**, **Charger sur la
+  platine** ou **Retirer** ; la corbeille vide la file après confirmation
+- Android : le bouton **File** d'une platine ouvre cet écran, à la place de l'ancienne fenêtre
 - Tests : JUnit 4.13.2 → JUnit 6.1.3 (Jupiter), mêmes cas avant et après.
 - Android : plus de `kotlin-stdlib` dans l'APK (`kotlin.stdlib.default.dependency=false`), rien ne s'en servait.
 - Serveur de debug resynchronisé avec `android-kit` (format seul).

@@ -20,7 +20,16 @@ final class Icon extends Drawable {
     CLOSE,
     SETTINGS,
     SHUFFLE,
-    REFRESH
+    REFRESH,
+    DECKS,
+    LIBRARY,
+    TO_LEFT,
+    TO_RIGHT,
+    GAME,
+    UP,
+    DOWN,
+    LOAD,
+    CLEAR
   }
 
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -121,6 +130,74 @@ final class Icon extends Drawable {
         paint.setStyle(Paint.Style.STROKE);
         canvas.drawArc(5, 5, 19, 19, -30, 300, false, paint);
         triangle(canvas, 15, 3, 19, 8, 13, 9);
+      }
+      // Un plateau et son bras.
+      case DECKS -> {
+        paint.setStyle(Paint.Style.STROKE);
+        canvas.drawCircle(9.5f, 12, 7, paint);
+        path.moveTo(20.5f, 5);
+        path.lineTo(20.5f, 13);
+        path.lineTo(17.5f, 17.5f);
+        canvas.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        canvas.drawCircle(9.5f, 12, 1.2f, paint);
+        canvas.drawCircle(20.5f, 5, 0.8f, paint);
+      }
+      case LIBRARY -> {
+        paint.setStyle(Paint.Style.STROKE);
+        path.moveTo(9, 18);
+        path.lineTo(9, 5);
+        path.lineTo(19, 3);
+        path.lineTo(19, 16);
+        canvas.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        canvas.drawOval(4, 15.5f, 9, 20, paint);
+        canvas.drawOval(14, 13.5f, 19, 18, paint);
+      }
+      // Une liste, et le côté où elle joue.
+      case TO_LEFT, TO_RIGHT -> {
+        if (kind == Kind.TO_RIGHT) canvas.rotate(180, 12, 12);
+        triangle(canvas, 8, 7, 2, 12, 8, 17);
+        for (int i = 0; i < 3; i++) canvas.drawRect(12, 5 + 6 * i, 22, 7 + 6 * i, paint);
+      }
+      // Une manette.
+      case GAME -> {
+        paint.setStyle(Paint.Style.STROKE);
+        canvas.drawRoundRect(2, 6.5f, 22, 17.5f, 5.5f, 5.5f, paint);
+        canvas.drawLine(5.5f, 12, 10.5f, 12, paint);
+        canvas.drawLine(8, 9.5f, 8, 14.5f, paint);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        canvas.drawCircle(15, 13.5f, 0.6f, paint);
+        canvas.drawCircle(17.5f, 10.5f, 0.6f, paint);
+      }
+      case UP, DOWN -> {
+        if (kind == Kind.DOWN) canvas.rotate(180, 12, 12);
+        canvas.drawRect(11, 10, 13, 20, paint);
+        triangle(canvas, 6, 11, 12, 4, 18, 11);
+      }
+      // Une flèche qui se pose sur le plateau.
+      case LOAD -> {
+        canvas.drawRect(11.5f, 2, 12.5f, 6, paint);
+        triangle(canvas, 8.5f, 6, 15.5f, 6, 12, 9.5f);
+        paint.setStyle(Paint.Style.STROKE);
+        canvas.drawCircle(12, 17, 4.5f, paint);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        canvas.drawCircle(12, 17, 0.8f, paint);
+      }
+      case CLEAR -> {
+        paint.setStyle(Paint.Style.STROKE);
+        path.moveTo(9, 6);
+        path.lineTo(9, 3.5f);
+        path.lineTo(15, 3.5f);
+        path.lineTo(15, 6);
+        path.moveTo(6, 6);
+        path.lineTo(7, 20.5f);
+        path.lineTo(17, 20.5f);
+        path.lineTo(18, 6);
+        canvas.drawPath(path, paint);
+        canvas.drawLine(4, 6, 20, 6, paint);
+        canvas.drawLine(10, 10, 10, 16.5f, paint);
+        canvas.drawLine(14, 10, 14, 16.5f, paint);
       }
     }
     canvas.restore();
