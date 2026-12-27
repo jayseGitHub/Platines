@@ -7,18 +7,20 @@ android {
     namespace 'com.platines.android'
     compileSdk = libs.versions.compileSdk.get().toInteger()
     buildToolsVersion "36.0.0"
+    // Pas de Kotlin ici : celui qu'AGP intègre s'arrête à Java 24 et bloquerait la compilation.
+    enableKotlin = false
 
     defaultConfig {
         applicationId "com.gtour.platines"
         minSdk = libs.versions.minSdk.get().toInteger()
         targetSdk = libs.versions.targetSdk.get().toInteger()
-        versionCode 24
-        versionName "0.24.0"
+        versionCode 25
+        versionName "0.25.0"
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_21
-        targetCompatibility JavaVersion.VERSION_21
+        sourceCompatibility JavaVersion.VERSION_25
+        targetCompatibility JavaVersion.VERSION_25
     }
 
     // Les mêmes textes que sur PC, dans les mêmes langues.
@@ -36,7 +38,7 @@ android {
         }
     }
 
-    // Le core est compilé pour Java 21 : lint vérifie qu'il n'appelle rien qu'Android n'ait pas.
+    // Le core est compilé pour Java 25 : lint vérifie qu'il n'appelle rien qu'Android n'ait pas.
     lint {
         checkDependencies true
         abortOnError true

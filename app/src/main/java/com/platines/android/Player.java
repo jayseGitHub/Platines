@@ -7,6 +7,9 @@ import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -83,6 +86,11 @@ public final class Player {
   private long notified = -1;
   private long last = SystemClock.uptimeMillis(), lastSave;
   private final AudioFocusRequest focus;
+  // Les boutons des écouteurs, de la notification et de l'écran verrouillé arrivent par elle.
+  private final MediaSession media;
+  // Après une pause, le service reste un moment pour que « lecture » retrouve l'application.
+  private static final long RESUMABLE_MS = 10 * 60 * 1000;
+  private long resumableUntil;
   // Coupé par un appel : on reprendra quand le son nous sera rendu.
   private boolean interrupted;
 
@@ -109,6 +117,9 @@ public final class Player {
                     .build())
             .setOnAudioFocusChangeListener(this::focusChanged, main)
             .build();
+    media = new MediaSession(context, "Platines");
+    media.setCallback(controls(), main);
+
     // Casque débranché : on ne continue pas sur le haut-parleur.
     context.registerReceiver(
         new BroadcastReceiver() {
@@ -144,10 +155,16 @@ public final class Player {
     if (playing != wasPlaying) {
       wasPlaying = playing;
       notified = id;
+      publish(playing, current);
+      resumableUntil = playing ? 0 : SystemClock.elapsedRealtime() + RESUMABLE_MS;
       if (playing) started();
       else PlaybackService.update(context);
-    } else if (playing && id != notified) {
+    } else if (needsService() && id != notified) {
       notified = id; // La notification suit le morceau, Auto DJ compris.
+      publish(playing, current);
+      PlaybackService.update(context);
+    } else if (resumableUntil != 0 && SystemClock.elapsedRealtime() >= resumableUntil) {
+      resumableUntil = 0;
       PlaybackService.update(context);
     }
     for (Side s : Side.values()) {
@@ -165,13 +182,65 @@ public final class Player {
     return mixer.deck(Side.LEFT).playing() || mixer.deck(Side.RIGHT).playing();
   }
 
-  /** La lecture tourne, ou un appel l'a seulement suspendue : le service doit rester. */
+  /** La lecture tourne, ou vient de s'arrêter et peut reprendre : le service doit rester. */
   boolean needsService() {
-    return playing() || interrupted;
+    return playing() || interrupted || SystemClock.elapsedRealtime() < resumableUntil;
+  }
+
+  MediaSession.Token mediaToken() {
+    return media.getSessionToken();
+  }
+
+  /** Un clic lance ou arrête, deux passent au suivant : Android traduit, ceci exécute. */
+  private MediaSession.Callback controls() {
+    return new MediaSession.Callback() {
+      @Override
+      public void onPlay() {
+        session.play();
+      }
+
+      @Override
+      public void onPause() {
+        interrupted = false;
+        pauseAll();
+      }
+
+      @Override
+      public void onSkipToNext() {
+        session.next();
+      }
+
+      @Override
+      public void onSkipToPrevious() {
+        session.previous();
+      }
+    };
+  }
+
+  private void publish(boolean playing, Track t) {
+    media.setPlaybackState(
+        new PlaybackState.Builder()
+            .setActions(
+                PlaybackState.ACTION_PLAY
+                    | PlaybackState.ACTION_PAUSE
+                    | PlaybackState.ACTION_PLAY_PAUSE
+                    | PlaybackState.ACTION_SKIP_TO_NEXT
+                    | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+            .setState(
+                playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                playing ? 1 : 0)
+            .build());
+    media.setMetadata(
+        new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, t == null ? "Platines" : t.title())
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, t == null ? "" : t.artist())
+            .build());
   }
 
   private void started() {
     interrupted = false;
+    media.setActive(true);
     context.getSystemService(AudioManager.class).requestAudioFocus(focus);
     PlaybackService.update(context);
   }
@@ -190,7 +259,7 @@ public final class Player {
   }
 
   public void pauseAll() {
-    for (Side s : Side.values()) if (mixer.deck(s).playing()) session.togglePlay(s);
+    session.pause();
   }
 
   /** La forme d'onde d'un morceau, ou null tant qu'elle n'est pas prête. */

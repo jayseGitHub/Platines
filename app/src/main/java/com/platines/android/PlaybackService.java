@@ -14,8 +14,8 @@ import com.platines.android.ui.MainActivity;
 import com.platines.core.Track;
 
 /**
- * Tant que la musique joue, ce service au premier plan empêche Android d'arrêter l'application,
- * écran éteint compris.
+ * Tant que la musique joue, et quelques minutes après une pause, ce service au premier plan empêche
+ * Android d'arrêter l'application, écran éteint compris.
  */
 public final class PlaybackService extends Service {
   private static final String CHANNEL = "lecture";
@@ -58,6 +58,8 @@ public final class PlaybackService extends Service {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(t == null ? "Platines" : t.title())
             .setContentText(t == null ? "" : t.artist())
+            .setStyle(new Notification.MediaStyle().setMediaSession(player.mediaToken()))
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(
                 PendingIntent.getActivity(
                     this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))

@@ -4,7 +4,7 @@ plugins {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 
@@ -115,7 +115,7 @@ tasks.register('pcImage', Exec) {
         ops.fs.delete { delete image } // jpackage refuse un dossier existant
     }
     executable "${System.getProperty('java.home')}/bin/jpackage"
-    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.24.0',
+    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.25.0',
             '--icon', file('src/main/resources/icon/app.ico').path,
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),

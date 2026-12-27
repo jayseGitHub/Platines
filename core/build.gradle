@@ -4,8 +4,7 @@ plugins {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    // 21 : niveau que l'app Android pourra consommer.
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 

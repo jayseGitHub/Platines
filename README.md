@@ -1,7 +1,7 @@
 # Platines
 
 Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
-automatique, plusieurs sorties audio. Sur PC (Java 21 + Swing) et sur Android, avec le même
+automatique, plusieurs sorties audio. Sur PC (Java 25 + Swing) et sur Android, avec le même
 `core`.
 
 *A light two-deck DJ player for Windows and Android (Java, no Kotlin), with a shared `core`. The
@@ -9,9 +9,41 @@ documentation is in French; the application is translated into 24 languages.*
 
 ![La fenêtre de Platines sur PC, avec des morceaux inventés](docs/capture.png)
 
+## Prérequis
+
+Windows 10 ou 11. Les outils s'installent avec `winget` (rouvrir le terminal ensuite) ; Gradle est
+fourni par `gradlew`.
+
+| Pour | Outil | Installation |
+|---|---|---|
+| Tout | Git | `winget install Git.Git` |
+| Tout | JDK 25 | `winget install EclipseAdoptium.Temurin.25.JDK` |
+| PC | FFmpeg, dans le PATH | `winget install Gyan.FFmpeg` |
+| APK | SDK Android : plateforme 37 et build-tools 36.0.0 | `winget install Google.AndroidStudio` |
+| Paroles | uv | `winget install astral-sh.uv` |
+
+Pour l'APK, lancer Android Studio une fois, y installer la plateforme 37 et les build-tools 36.0.0
+(**SDK Manager**), puis déclarer le SDK :
+
+```powershell
+[Environment]::SetEnvironmentVariable('ANDROID_HOME', "$env:LOCALAPPDATA\Android\Sdk", 'User')
+```
+
+Rouvrir le terminal pour que `ANDROID_HOME` soit pris en compte.
+
+La version PC se construit sans le SDK Android.
+
+Récupérer les sources :
+
+```powershell
+git clone https://github.com/jayseGitHub/Platines.git
+```
+
+Les commandes suivantes se lancent depuis le dossier `Platines`.
+
 ## Lancer
 
-Il faut Java 21+ et `ffmpeg` dans le PATH.
+La version PC, sans fabriquer d'exe :
 
 ```powershell
 .\gradlew installDist
@@ -22,8 +54,9 @@ Il faut Java 21+ et `ffmpeg` dans le PATH.
 ```
 
 Au premier lancement, la bibliothèque se remplit seule : import de Mixxx s'il est installé, puis
-scan de `%USERPROFILE%\Music`. La base est `%LOCALAPPDATA%\Platines\platines.db`. Les fichiers de
-musique et la base de Mixxx ne sont jamais modifiés.
+scan de `%USERPROFILE%\Music`. La base est `%LOCALAPPDATA%\Platines\platines.db`. La base de Mixxx
+n'est jamais modifiée, et les fichiers de musique seulement à la demande (voir
+[Écrire dans les fichiers](#écrire-dans-les-fichiers)).
 
 ## Platines.exe (autonome)
 
@@ -74,6 +107,11 @@ pour un usage personnel : le redistribuer demande aussi de fournir le code sourc
 - On peut aussi glisser des dossiers ou des morceaux depuis l'explorateur sur la fenêtre. Un dossier
   ajouté est rescanné à chaque lancement. Les chemins sont enregistrés relatifs à `Music` pour ce qui
   s'y trouve, complets pour le reste ; les fichiers ne sont pas copiés.
+- Sous Windows, les boutons des écouteurs et les touches multimédia commandent la lecture, la
+  pause et le morceau suivant de la file. Si un autre programme joue (navigateur, lecteur), Windows
+  peut les lui envoyer.
+- Après cinq secondes sans lecture, les sorties audio sont fermées ; elles se rouvrent à la lecture.
+  Un casque Bluetooth couplé aussi au téléphone n'est ainsi pas retenu par le PC.
 - **Sorties audio…** : un rôle par périphérique (principale, casque, ou câble en Y avec le mix à
   gauche et le casque à droite) et un retard en ms pour compenser le Bluetooth.
 - À chaque lancement, les nouveaux fichiers sont repérés et analysés en arrière-plan (BPM,
@@ -91,11 +129,25 @@ Pour la refaire après un changement d'interface :
 `.\gradlew :desktop:test --tests '*GalleryTest' -Pshots=<dossier>` (elle y écrit `galerie.html` ; y mettre
 avant une capture `vue.png` faite avec `--shot` pour l'image d'ouverture).
 
+## Analyse : BPM, tonalité, volume
+
+Sur PC seulement, sans rien installer de plus que FFmpeg.
+
+- Elle part seule à chaque lancement, en arrière-plan, pour les nouveaux fichiers : BPM, tonalité,
+  volume (ITU-R BS.1770) et silences de début et de fin. Menu ≡ → **Analyser** l'arrête ou la
+  reprend.
+- Les morceaux importés de Mixxx gardent ses valeurs.
+- Ce sont des estimations : sur 30 morceaux comparés à Mixxx, 22 BPM étaient justes (ou au double,
+  à la moitié) et 15 tonalités justes ou relatives.
+- Rien n'est écrit dans les fichiers sans le demander : voir
+  [Écrire dans les fichiers](#écrire-dans-les-fichiers).
+
 ## Paroles
 
 Transcription locale par [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (modèle
 `small`, sur le processeur) : rien n'est envoyé sur Internet, hormis le téléchargement du modèle
-(environ 480 Mo) la première fois. Platines ne l'installe pas ; il faut Python 3.12 et `uv` :
+(environ 480 Mo) la première fois. Sur PC seulement. Platines ne l'installe pas : avec `uv` (qui
+télécharge Python 3.12 au besoin) :
 
 ```powershell
 uv venv "$env:LOCALAPPDATA\Platines\paroles\venv" --python 3.12
@@ -165,8 +217,15 @@ Il faut le SDK Android (`ANDROID_HOME`, ou `sdk.dir` dans `local.properties`).
 ```
 
 ```powershell
-adb install -r dist\release\android\Platines.apk
+& "$env:ANDROID_HOME\platform-tools\adb.exe" install -r dist\release\android\Platines.apk
 ```
+
+`adb` demande le débogage USB activé sur le téléphone. Sans lui, copier l'APK sur le téléphone,
+l'ouvrir et autoriser l'installation depuis cette source.
+
+L'APK est signé avec la clé de debug de la machine qui le construit : celui d'un autre PC ne
+s'installe pas par-dessus (il faut désinstaller d'abord, ce qui efface les données de
+l'application).
 
 La version `debug` (`:app:assembleDebug`, `dist\debug\android\Platines-debug.apk`) porte le serveur
 d'essai, mais calcule plusieurs fois plus lentement. Les deux ont la même signature : passer de
@@ -188,6 +247,8 @@ qu'Android recense est listé, plus les fichiers posés dans
   relance après une pause. Niveau, jeu automatique, fond et latence sous le bouton des réglages.
 - La musique continue écran éteint ou application quittée (notification), se coupe quand le casque
   est débranché et laisse la place à un appel.
+- Les boutons des écouteurs, l'écran verrouillé et la notification commandent la lecture : un clic
+  pour lecture ou pause, deux pour le morceau suivant de la file.
 
 Absent sur le téléphone : l'analyse (BPM, tonalité, volume, paroles), l'import de Mixxx, l'écriture
 dans les fichiers, le casque en préécoute et les sorties multiples.
@@ -236,6 +297,12 @@ les fichiers**. Platines ne le fait jamais de lui-même.
 
 ```powershell
 .\gradlew test
+```
+
+Cette commande couvre aussi l'application Android et demande son SDK. Sans lui :
+
+```powershell
+.\gradlew :core:test :desktop:test
 ```
 
 Les tests n'ouvrent aucune sortie audio. Deux outils en plus :

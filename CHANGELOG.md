@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.0 — 2026-12-26
+
+- Android : les boutons des écouteurs commandent Platines (un clic : lecture ou pause ; deux :
+  morceau suivant de la file), tout comme l'écran verrouillé et la notification. Après une pause,
+  la notification reste dix minutes pour pouvoir reprendre
+- PC (Windows) : les boutons des écouteurs et les touches multimédia commandent aussi Platines,
+  qui apparaît avec le titre et l'artiste dans le contrôle multimédia de Windows
+- PC : après cinq secondes sans lecture, les sorties audio sont fermées, ce qui laisse un casque
+  Bluetooth couplé à deux appareils passer à l'autre
+- Java 25 sur PC et sur Android (au lieu de 21) : il faut un JDK 25 pour construire
+
 ## 0.24.0 — 2026-12-26
 
 - Android : l'identifiant de l'application devient `com.gtour.platines`. Elle s'installe **à côté**

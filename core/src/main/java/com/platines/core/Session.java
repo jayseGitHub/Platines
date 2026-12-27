@@ -332,6 +332,30 @@ public final class Session {
       mixer.setCrossfader(position(side));
   }
 
+  // Les gestes d'une télécommande : écouteurs, écran verrouillé, touches multimédia.
+
+  /** Relance la platine du moment, si rien ne joue. */
+  public void play() {
+    if (!mixer.deck(Side.LEFT).playing() && !mixer.deck(Side.RIGHT).playing())
+      togglePlay(currentSide());
+  }
+
+  /** Arrête tout ce qui joue. */
+  public void pause() {
+    for (Side side : Side.values()) if (mixer.deck(side).playing()) togglePlay(side);
+  }
+
+  /** Le morceau suivant de la file, comme le bouton Suivant ; rien si elle est vide. */
+  public void next() {
+    loadNext(currentSide());
+  }
+
+  /** Revient au début du morceau. */
+  public void previous() {
+    Deck deck = mixer.deck(currentSide());
+    if (deck.track() != null) mixer.seek(deck, deck.track().start());
+  }
+
   /** Lance le fondu vers l'autre platine tout de suite, en la chargeant au besoin. */
   public void fadeNow() {
     if (fadingTo != null) return;

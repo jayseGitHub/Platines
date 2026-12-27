@@ -23,6 +23,13 @@ final class DriftBuffer {
     return size;
   }
 
+  /** Vide le tampon : il se remplit de nouveau jusqu'à sa cible avant de redonner du son. */
+  synchronized void reset() {
+    head = 0;
+    size = 0;
+    primed = false;
+  }
+
   synchronized void push(float[] src, int frames) {
     int cap = ring.length / 2;
     if (size + frames > cap) drop(size + frames - target);

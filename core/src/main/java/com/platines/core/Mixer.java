@@ -28,6 +28,11 @@ public final class Mixer {
     return preview;
   }
 
+  /** Vrai si une platine ou la préécoute joue. */
+  public synchronized boolean sounding() {
+    return deck(Side.LEFT).playing() || deck(Side.RIGHT).playing() || preview.playing();
+  }
+
   public synchronized double crossfader() {
     return crossfader;
   }

@@ -246,6 +246,30 @@ public class SessionTest {
   }
 
   @Test
+  public void aRemotePlaysPausesAndSkips() {
+    store.all.add(track(1, 100));
+    store.all.add(track(2, 100));
+    session.enqueue(Side.LEFT, store.all);
+    session.play();
+    assertTrue(mixer.deck(Side.LEFT).playing(), "Une platine vide prend sa file");
+    session.play();
+    assertTrue(mixer.deck(Side.LEFT).playing(), "« Lecture » ne met jamais en pause");
+    session.pause();
+    assertFalse(mixer.deck(Side.LEFT).playing());
+    session.pause();
+    assertFalse(mixer.deck(Side.LEFT).playing(), "« Pause » ne relance jamais");
+    session.play();
+    session.next();
+    assertEquals(2, mixer.deck(Side.LEFT).track().id());
+    assertTrue(mixer.deck(Side.LEFT).playing());
+    session.next(); // file vide : le morceau reste
+    assertEquals(2, mixer.deck(Side.LEFT).track().id());
+    play(mixer, session, 5);
+    session.previous();
+    assertEquals(0, mixer.deck(Side.LEFT).position(), 0.05);
+  }
+
+  @Test
   public void playRestartsBothDecksThatWerePlaying() {
     store.all.add(track(1, 100));
     store.all.add(track(2, 100));

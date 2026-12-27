@@ -42,7 +42,11 @@
 - [ ] Auto DJ écran éteint, sur batterie
 - [ ] Auto DJ sans analyse : le fondu part de la fin du fichier, silences compris
 - [ ] Casque en préécoute (deux `AudioTrack` avec `setPreferredDevice` ; repli : câble en Y)
-- [ ] Commandes sur l'écran verrouillé et par le casque (`MediaSession`)
+- [ ] Boutons des écouteurs : pause, écran éteint, attendre deux minutes, reprendre, puis deux clics
+- [ ] Boutons des écouteurs sur PC : essayés par Windows, pas avec le casque ; après 30 s de pause,
+      voir si le casque envoie encore le clic au PC
+- [ ] Casque couplé au PC et au téléphone : vérifier que le son passe au téléphone quand le PC est
+      à l'arrêt
 - [ ] À descendre dans `core` si un troisième écran en a besoin : requêtes SQL de `SqliteStore` et
       `AndroidStore`
 - [ ] APK de publication signé avec une clé de release

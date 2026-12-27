@@ -26,9 +26,17 @@ public final class AudioEngine implements AutoCloseable {
   static final AudioFormat FORMAT = new AudioFormat(Mixer.RATE, 16, 2, true, false);
   private static final int LINE_FRAMES = Mixer.RATE / 10; // 100 ms
 
+  /**
+   * Après ce silence, les sorties sont fermées : sinon un casque Bluetooth couplé aussi au
+   * téléphone reste pris par le PC. Plus long que le plus grand retard réglable et le tampon
+   * réunis.
+   */
+  private static final long IDLE_FRAMES = 5L * Mixer.RATE;
+
   private final Mixer mixer;
   private final List<Sink> sinks = new ArrayList<>();
   private volatile boolean run;
+  private volatile boolean idle;
   private Thread thread;
   private Sink primary;
   private List<Problem> problems = List.of();
@@ -111,7 +119,8 @@ public final class AudioEngine implements AutoCloseable {
       sink.decks.add(side);
     }
     problems = errors;
-    for (Sink s : sinks) if (s != main) s.startThread();
+    idle = false;
+    for (Sink s : sinks) if (s != main) s.startThread(this);
     run = true;
     thread = new Thread(() -> loop(main), "platines-mix");
     thread.setPriority(Thread.MAX_PRIORITY);
@@ -126,7 +135,8 @@ public final class AudioEngine implements AutoCloseable {
   public synchronized double latency(Side side) {
     Sink sink = sinks.stream().filter(s -> s.decks.contains(side)).findFirst().orElse(primary);
     if (sink == null) return 0;
-    int queued = (sink.line.getBufferSize() - sink.line.available()) / 4;
+    SourceDataLine line = sink.line;
+    int queued = line == null ? 0 : (line.getBufferSize() - line.available()) / 4;
     queued += sink.delayLine.length / 2;
     if (sink != primary) queued += RING_TARGET;
     return (double) queued / Mixer.RATE;
@@ -164,7 +174,35 @@ public final class AudioEngine implements AutoCloseable {
     float[] left = new float[BLOCK * 2], right = new float[BLOCK * 2];
     byte[] bytes = new byte[BLOCK * 4];
     long next = System.nanoTime();
+    long quiet = 0, closed = 0;
     while (run) {
+      quiet = mixer.sounding() ? 0 : quiet + BLOCK;
+      if (quiet > IDLE_FRAMES) {
+        if (!idle) {
+          idle = true;
+          if (primary != null) primary.release();
+        }
+        try {
+          Thread.sleep(20);
+        } catch (InterruptedException e) {
+          return;
+        }
+        continue;
+      }
+      if (idle) {
+        for (Sink s : sinks) s.ring.reset();
+        if (primary != null) primary.reopen();
+        idle = false;
+        next = System.nanoTime();
+      }
+      // Sortie disparue pendant le silence : on la redemande chaque seconde.
+      if (primary != null && primary.line == null) {
+        closed += BLOCK;
+        if (closed > Mixer.RATE) {
+          closed = 0;
+          primary.reopen();
+        }
+      }
       mixer.render(out, cue, left, right, BLOCK);
       for (Sink s : sinks) {
         if (s.role == null) java.util.Arrays.fill(buf, 0f);
@@ -175,7 +213,7 @@ public final class AudioEngine implements AutoCloseable {
         if (s == primary) s.write(buf, bytes, BLOCK);
         else s.ring.push(buf, BLOCK);
       }
-      if (primary == null) {
+      if (primary == null || primary.line == null) {
         // Aucune sortie principale : on avance au rythme de l'horloge.
         next += BLOCK * 1_000_000_000L / Mixer.RATE;
         long wait = (next - System.nanoTime()) / 1_000_000;
@@ -202,7 +240,7 @@ public final class AudioEngine implements AutoCloseable {
       }
       thread = null;
     }
-    for (Sink s : sinks) s.line.close();
+    for (Sink s : sinks) s.close();
     sinks.clear();
     primary = null;
   }
@@ -211,7 +249,8 @@ public final class AudioEngine implements AutoCloseable {
     final String device;
     final Role role; // null : ne joue que les platines qui l'ont choisi
     final List<Side> decks = new ArrayList<>();
-    final SourceDataLine line;
+    // Null tant que la sortie est fermée ; ouverte et fermée par le seul fil qui y écrit.
+    volatile SourceDataLine line;
     final DriftBuffer ring = new DriftBuffer(Mixer.RATE, RING_TARGET, Mixer.RATE / 200);
     private float[] delayLine;
     private int delayPos;
@@ -240,6 +279,8 @@ public final class AudioEngine implements AutoCloseable {
     }
 
     void write(float[] buf, byte[] bytes, int frames) {
+      SourceDataLine line = this.line;
+      if (line == null) return;
       for (int i = 0; i < frames * 2; i++) {
         int v = Math.round(Math.max(-1f, Math.min(1f, buf[i])) * 32767);
         bytes[2 * i] = (byte) v;
@@ -248,13 +289,40 @@ public final class AudioEngine implements AutoCloseable {
       line.write(bytes, 0, frames * 4);
     }
 
-    void startThread() {
+    void release() {
+      SourceDataLine line = this.line;
+      if (line == null) return;
+      this.line = null;
+      line.stop();
+      line.flush();
+      line.close();
+    }
+
+    void reopen() {
+      try {
+        line = open(device);
+      } catch (LineUnavailableException | IllegalArgumentException e) {
+        line = null;
+      }
+    }
+
+    void startThread(AudioEngine engine) {
       thread =
           new Thread(
               () -> {
                 float[] buf = new float[BLOCK * 2];
                 byte[] bytes = new byte[BLOCK * 4];
                 while (alive) {
+                  if (engine.idle) release();
+                  else if (line == null) reopen();
+                  if (line == null) {
+                    try {
+                      Thread.sleep(engine.idle ? 20 : 1000);
+                    } catch (InterruptedException e) {
+                      return;
+                    }
+                    continue;
+                  }
                   ring.pull(buf, BLOCK);
                   write(buf, bytes, BLOCK);
                 }
@@ -267,8 +335,22 @@ public final class AudioEngine implements AutoCloseable {
 
     void stop() {
       alive = false;
+      SourceDataLine line = this.line;
+      if (line == null) return;
       line.stop();
       line.flush();
+    }
+
+    void close() {
+      if (thread != null) {
+        thread.interrupt();
+        try {
+          thread.join(1000);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+      }
+      release();
     }
   }
 }

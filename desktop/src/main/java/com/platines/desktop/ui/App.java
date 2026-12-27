@@ -16,6 +16,7 @@ import com.platines.desktop.LyricsWorker;
 import com.platines.desktop.MixxxImport;
 import com.platines.desktop.SongMaps;
 import com.platines.desktop.SqliteStore;
+import com.platines.desktop.WindowsMedia;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -483,6 +484,7 @@ public final class App {
     leftQueue.refresh();
     rightQueue.refresh();
     library.refresh();
+    if (media != null) showMedia();
     // Les compteurs d'écoute changent rarement : on regarde une fois par seconde s'ils ont bougé.
     if (++ticks % 30 == 0) {
       long revision = store.revision(), minute = System.currentTimeMillis() / 60_000;
@@ -499,6 +501,26 @@ public final class App {
       jobs.want(wantedLyrics());
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();
+    }
+  }
+
+  // La session média de Windows, seulement pour la fenêtre réellement ouverte.
+  private WindowsMedia media;
+
+  private void showMedia() {
+    Track t = mixer.deck(session.currentSide()).track();
+    media.show(
+        mixer.deck(Side.LEFT).playing() || mixer.deck(Side.RIGHT).playing(),
+        t == null ? "Platines" : t.title(),
+        t == null ? "" : t.artist());
+  }
+
+  private void remote(WindowsMedia.Button button) {
+    switch (button) {
+      case PLAY -> session.play();
+      case PAUSE -> session.pause();
+      case NEXT -> session.next();
+      case PREVIOUS -> session.previous();
     }
   }
 
@@ -680,6 +702,7 @@ public final class App {
           app.placeWindow();
           app.frame.setVisible(true);
           app.startAudio();
+          app.media = WindowsMedia.open(b -> SwingUtilities.invokeLater(() -> app.remote(b)));
           new Timer(33, e -> app.tick()).start();
           // Premier lancement : import puis scan. Ensuite : on cherche juste les nouveaux fichiers.
           if (store.tracks().isEmpty()) app.jobs.firstRun();
