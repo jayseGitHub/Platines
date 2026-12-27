@@ -15,6 +15,8 @@ Platines is a simpler take on [Mixxx](https://mixxx.org): two decks, one queue o
 or automatic crossfading (Auto DJ). It is written in Java 25, without Kotlin, and the PC and Android
 apps share the same `core`. The interface is translated into 24 languages, English included.
 
+How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md).
+
 **On both Windows and Android**
 
 - Two decks with scrolling waveforms, crossfader, Auto DJ and on-demand fade
