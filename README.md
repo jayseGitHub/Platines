@@ -4,8 +4,8 @@ Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fo
 automatique, plusieurs sorties audio. Sur PC (Java 25 + Swing) et sur Android, avec le même
 `core`.
 
-*A lightweight two-deck DJ player for Windows and Android. [English summary](#in-english) below; the
-rest of this page is in French.*
+*A lightweight two-deck DJ player for Windows and Android, with experimental Linux and macOS
+builds. [English summary](#in-english) below; the rest of this page is in French.*
 
 ![La fenêtre de Platines sur PC, avec des morceaux inventés](docs/capture.png)
 
@@ -25,13 +25,24 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - "Four lanes", a rhythm game that follows the track being played
 - Headset and media buttons: play, pause, next track
 
-**On Windows only**
+**On PC only** (written and used on Windows)
 
 - Several audio outputs: speakers, headphones for pre-listening, or a Y splitter cable
 - BPM, key, loudness (ITU-R BS.1770) and silence analysis; these are estimates
 - Write BPM, key and ReplayGain into MP3 and Ogg Vorbis files, only when you ask
 - Local lyrics transcription with faster-whisper: nothing is uploaded
 - Import of an existing Mixxx library, keyboard shortcuts
+
+**Linux and macOS (experimental)**
+
+- Linux: builds, passes its tests and opens its window, checked in containers on a virtual screen.
+  **Sound has never been listened to.**
+- macOS: **never run on a Mac.** The code and the build are written for it, nothing more.
+- Headset buttons do not control Platines on either. Reports are welcome.
+
+On Linux and macOS you need JDK 25 and FFmpeg: `./gradlew installDist` runs from source,
+`./gradlew :desktop:pcTar` makes the Linux package and `./gradlew :desktop:pcMacZip` makes
+`Platines.app` (see [Linux](#linux-expérimental) and [macOS](#macos-expérimental-jamais-essayé)).
 
 **Build from source** (on Windows 10 or 11, with Git and JDK 25)
 
@@ -50,7 +61,8 @@ first (it needs the Android SDK; without it, `.\gradlew :core:test :desktop:test
 
 ## Prérequis
 
-Windows 10 ou 11. Les outils s'installent avec `winget` (rouvrir le terminal ensuite) ; Gradle est
+Pour Windows 10 ou 11 (voir plus bas pour [Linux](#linux-expérimental) et
+[macOS](#macos-expérimental-jamais-essayé)). Les outils s'installent avec `winget` (rouvrir le terminal ensuite) ; Gradle est
 fourni par `gradlew`.
 
 | Pour | Outil | Installation |
@@ -142,6 +154,38 @@ Pour les paroles (pas essayé sous Linux) :
 ```bash
 uv venv ~/.local/share/Platines/paroles/venv --python 3.12
 uv pip install --python ~/.local/share/Platines/paroles/venv/bin/python faster-whisper==1.2.1
+```
+
+## macOS (expérimental, jamais essayé)
+
+**Rien n'a été lancé sur un Mac.** Le code et le build sont prévus pour, sans aucune vérification
+sur place : les retours sont bienvenus.
+
+Il faut un JDK 25 (Temurin) et ffmpeg (`brew install ffmpeg`). Depuis les sources :
+
+```bash
+./gradlew installDist
+./desktop/build/install/Platines/bin/Platines
+```
+
+Application `Platines.app`, Java inclus, pour le processeur du Mac qui la construit (Apple ou
+Intel) :
+
+```bash
+./gradlew :desktop:pcMacZip
+```
+
+Résultat : `dist/release/Platines-macos.zip`. macOS refusant une version qui commence par 0,
+l'application s'y annonce en 1.25.0. Elle n'est pas signée avec un compte développeur Apple : copiée
+sur un autre Mac, il faut l'autoriser dans Réglages Système › Confidentialité et sécurité.
+`ffmpeg` n'est pas dedans ; celui de Homebrew ou de MacPorts est trouvé tout seul.
+
+La base est dans `~/Library/Application Support/Platines/`. Les boutons d'un casque ne commandent
+pas Platines. Pour les paroles :
+
+```bash
+uv venv "$HOME/Library/Application Support/Platines/paroles/venv" --python 3.12
+uv pip install --python "$HOME/Library/Application Support/Platines/paroles/venv/bin/python" faster-whisper==1.2.1
 ```
 
 ## Utiliser

@@ -59,7 +59,7 @@ final class TagFile {
   static String audioHash(Path file, String format) throws IOException, InterruptedException {
     Process p =
         new ProcessBuilder(
-                System.getProperty("platines.ffmpeg", "ffmpeg"),
+                Places.ffmpeg(),
                 "-nostdin",
                 "-v",
                 "error",

@@ -43,6 +43,14 @@ public class PlacesTest {
   }
 
   @Test
+  public void ffmpegIsFoundWhereHomebrewPutsItOnMac() {
+    String brew = Path.of("/usr/local/bin", "ffmpeg").toString();
+    assertEquals(brew, Places.ffmpeg("Mac OS X", p -> p.toString().equals(brew)));
+    assertEquals("ffmpeg", Places.ffmpeg("Mac OS X", p -> false));
+    assertEquals("ffmpeg", Places.ffmpeg("Linux", p -> true));
+  }
+
+  @Test
   public void mixxxDatabaseIsTheFirstOneFound() throws IOException {
     assertEquals(home.resolve(".mixxx/mixxxdb.sqlite"), Places.mixxx("Linux", Map.of(), home));
     Path flatpak = Files.createDirectories(home.resolve(".var/app/org.mixxx.Mixxx/.mixxx"));

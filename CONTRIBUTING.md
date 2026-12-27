@@ -11,6 +11,9 @@ Les Pull requests sont les bienvenues.
    `.\gradlew :core:test :desktop:test`).
 4. Ouvrez la Pull request vers `main`, en disant ce qui change et comment vous l'avez essayé.
 
+Les essais sous Linux (le son) et sur un Mac (tout) sont particulièrement attendus : voir le
+[README](README.md#linux-expérimental).
+
 Quelques règles du projet : Java seulement (pas de Kotlin ni d'AndroidX), le moins de dépendances
 possible, `core` sans Swing, JavaSound ni JDBC, et aucune donnée personnelle ni musique protégée
 dans les commits. En proposant une contribution, vous acceptez qu'elle soit publiée sous
@@ -26,6 +29,9 @@ Pull requests are welcome.
 3. Run `.\gradlew spotlessApply test` (without the Android SDK:
    `.\gradlew :core:test :desktop:test`).
 4. Open the pull request against `main`, saying what changes and how you tried it.
+
+Reports from Linux (sound) and from a Mac (anything) are especially welcome: see the
+[README](README.md#in-english).
 
 Project rules: Java only (no Kotlin, no AndroidX), as few dependencies as possible, `core` free of
 Swing, JavaSound and JDBC, and no personal data or copyrighted music in commits. By contributing you

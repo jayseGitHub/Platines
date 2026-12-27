@@ -95,7 +95,7 @@ public final class LyricsWorker implements AutoCloseable {
     ProcessBuilder builder =
         new ProcessBuilder(python().toString(), "-I", "-X", "utf8", script.toString())
             .redirectError(home().resolve("worker.log").toFile());
-    builder.environment().put("PLATINES_FFMPEG", System.getProperty("platines.ffmpeg", "ffmpeg"));
+    builder.environment().put("PLATINES_FFMPEG", Places.ffmpeg());
     process = builder.start();
     running.add(process);
     answers =

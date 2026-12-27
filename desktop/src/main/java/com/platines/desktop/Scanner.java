@@ -190,12 +190,7 @@ final class Scanner {
       throws IOException, InterruptedException {
     // Sans fichier de sortie, ffmpeg décrit l'entrée sur sa sortie d'erreur puis s'arrête.
     Process p =
-        new ProcessBuilder(
-                System.getProperty("platines.ffmpeg", "ffmpeg"),
-                "-nostdin",
-                "-hide_banner",
-                "-i",
-                f.toString())
+        new ProcessBuilder(Places.ffmpeg(), "-nostdin", "-hide_banner", "-i", f.toString())
             .redirectErrorStream(true)
             .start();
     String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

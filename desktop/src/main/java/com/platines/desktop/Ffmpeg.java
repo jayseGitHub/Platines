@@ -32,7 +32,7 @@ public final class Ffmpeg implements Decoder {
     Process p =
         new ProcessBuilder(
                 List.of(
-                    System.getProperty("platines.ffmpeg", "ffmpeg"),
+                    Places.ffmpeg(),
                     "-nostdin",
                     "-v",
                     "error",
@@ -60,7 +60,7 @@ public final class Ffmpeg implements Decoder {
     Process p =
         new ProcessBuilder(
                 List.of(
-                    System.getProperty("platines.ffmpeg", "ffmpeg"),
+                    Places.ffmpeg(),
                     "-nostdin",
                     "-v",
                     "error",

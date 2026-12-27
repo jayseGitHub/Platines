@@ -45,10 +45,13 @@ spotless {
 // tourne.
 //   Windows : gradlew :desktop:pcZip    ->  dist/release/Platines-windows.zip (ffmpeg inclus)
 //   Linux   : ./gradlew :desktop:pcTar  ->  dist/release/Platines-linux.tar.gz (ffmpeg du système)
+//   macOS   : ./gradlew :desktop:pcMacZip -> dist/release/Platines-macos.zip (ffmpeg du système)
 // Sous Windows, ffmpeg est pris dans le PATH, ou dans -PffmpegDir=<dossier contenant ffmpeg.exe>.
 def isWindows = System.getProperty('os.name').startsWith('Windows')
 def isLinux = System.getProperty('os.name') == 'Linux'
-def sqliteNative = 'org/sqlite/native/' + (isWindows ? 'Windows' : 'Linux') + '/' +
+def isMac = System.getProperty('os.name').startsWith('Mac')
+def system = isWindows ? 'windows' : isMac ? 'macos' : 'linux'
+def sqliteNative = 'org/sqlite/native/' + (isWindows ? 'Windows' : isMac ? 'Mac' : 'Linux') + '/' +
         (System.getProperty('os.arch') == 'aarch64' ? 'aarch64' : 'x86_64')
 def ffmpegDir = providers.gradleProperty('ffmpegDir').map { file(it) }.orElse(providers.provider {
     System.getenv('PATH').split(File.pathSeparator).findAll { it }.collect { new File(it) }
@@ -72,14 +75,14 @@ tasks.register('pcSqlite', Zip) {
 }
 
 tasks.register('pcInput', Sync) {
-    onlyIf { isWindows || isLinux }
+    onlyIf { isWindows || isLinux || isMac }
     into layout.buildDirectory.dir('pc-input')
     from tasks.named('jar')
     from tasks.named('pcSqlite')
     from(configurations.runtimeClasspath) {
         exclude 'sqlite-jdbc*.jar'
     }
-    // Sous Linux, ffmpeg est celui de la distribution.
+    // Sous Linux et macOS, ffmpeg est celui du système.
     if (isWindows) {
         from(ffmpegDir) {
             include 'ffmpeg.exe'
@@ -103,16 +106,18 @@ abstract class FsOps {
 // -PpcDir=<nom> : dans desktop/build/<nom>, par exemple pendant que Platines.exe tourne.
 def pcImageDir = providers.gradleProperty('pcDir').isPresent()
         ? layout.buildDirectory.dir(providers.gradleProperty('pcDir').get()).get().asFile
-        : rootProject.file(isWindows ? 'dist/release/windows' : 'dist/release/linux')
+        : rootProject.file("dist/release/$system")
+// Sous macOS, jpackage fabrique « Platines.app ».
+def pcImageName = isMac ? 'Platines.app' : 'Platines'
 tasks.register('pcImage', Exec) {
     group = 'distribution'
-    description = 'Application autonome (jpackage, Java réduit inclus), Windows ou Linux'
-    onlyIf { isWindows || isLinux }
+    description = 'Application autonome (jpackage, Java réduit inclus), pour le système courant'
+    onlyIf { isWindows || isLinux || isMac }
     dependsOn 'pcInput'
     def input = layout.buildDirectory.dir('pc-input')
     inputs.dir(input)
     def dest = pcImageDir
-    def image = new File(dest, 'Platines')
+    def image = new File(dest, pcImageName)
     outputs.dir(image)
     def ops = objects.newInstance(FsOps)
     doFirst {
@@ -123,9 +128,11 @@ tasks.register('pcImage', Exec) {
         ops.fs.delete { delete image } // jpackage refuse un dossier existant
     }
     executable "${System.getProperty('java.home')}/bin/jpackage"
-    args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.25.0',
-            '--icon', file(isWindows ? 'src/main/resources/icon/app.ico'
-                    : 'src/main/resources/icon/256.png').path,
+    // macOS refuse une version qui commence par 0 : 0.25.0 y devient 1.25.0.
+    args '--type', 'app-image', '--name', 'Platines',
+            '--app-version', isMac ? '1.25.0' : '0.25.0',
+            '--icon', file('src/main/resources/icon/' +
+                    (isWindows ? 'app.ico' : isMac ? 'app.icns' : '256.png')).path,
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),
             '--java-options', '--enable-native-access=ALL-UNNAMED',
@@ -134,6 +141,9 @@ tasks.register('pcImage', Exec) {
             '--dest', dest.path
     if (isWindows) {
         args '--java-options', '-Dplatines.ffmpeg=$APPDIR\\ffmpeg.exe'
+    }
+    if (isMac) {
+        args '--mac-package-identifier', 'com.gtour.platines'
     }
 }
 
@@ -158,4 +168,15 @@ tasks.register('pcTar', Tar) {
     compression = Compression.GZIP
     archiveFileName = 'Platines-linux.tar.gz'
     destinationDirectory = rootProject.file('dist/release')
+}
+
+// Avec ditto, l'outil de macOS, qui garde droits, liens et signature d'un « .app ».
+tasks.register('pcMacZip', Exec) {
+    group = 'distribution'
+    description = 'dist/release/Platines-macos.zip'
+    onlyIf { isMac }
+    dependsOn 'pcImage'
+    commandLine '/usr/bin/ditto', '-c', '-k', '--keepParent',
+            new File(pcImageDir, pcImageName).path,
+            rootProject.file('dist/release/Platines-macos.zip').path
 }

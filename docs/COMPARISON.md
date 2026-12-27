@@ -10,7 +10,7 @@ decks, on a PC and on a phone. VLC and Winamp are general-purpose players, liste
 |---|---|---|---|---|
 | Price and license | free, Apache 2.0 | free, GPL | free, GPL | free of charge, proprietary |
 | Windows | yes | yes | yes | yes |
-| macOS, Linux | no | yes | yes | no (classic desktop player) |
+| macOS, Linux | experimental, from source: sound untested on Linux, never run on a Mac | yes | yes | no (classic desktop player) |
 | Android app | yes | no official one that we know of | yes | yes, a separate app |
 | Two decks and a crossfader | yes | yes, up to four | no | no |
 | Automatic mixing from track to track | yes (Auto DJ) | yes (Auto DJ) | no | crossfade |
@@ -42,7 +42,7 @@ PC et sur téléphone. VLC et Winamp sont des lecteurs généralistes, cités co
 |---|---|---|---|---|
 | Prix et licence | gratuit, Apache 2.0 | gratuit, GPL | gratuit, GPL | gratuit, propriétaire |
 | Windows | oui | oui | oui | oui |
-| macOS, Linux | non | oui | oui | non (lecteur de bureau classique) |
+| macOS, Linux | expérimental, depuis les sources : son non essayé sous Linux, jamais lancé sur Mac | oui | oui | non (lecteur de bureau classique) |
 | Application Android | oui | pas d'officielle à notre connaissance | oui | oui, une application distincte |
 | Deux platines et un crossfader | oui | oui, jusqu'à quatre | non | non |
 | Enchaînement automatique | oui (Auto DJ) | oui (Auto DJ) | non | fondu enchaîné |

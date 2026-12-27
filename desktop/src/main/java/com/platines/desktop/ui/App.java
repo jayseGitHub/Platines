@@ -694,6 +694,15 @@ public final class App {
     System.exit(0);
   }
 
+  // Sous macOS, ⌘Q arrête Java d'un coup, sans rien enregistrer : on demande de fermer les
+  // fenêtres, ce qui passe par shutdown. Les autres systèmes n'ont pas ce réglage.
+  private static void closeWindowsOnQuit() {
+    if (java.awt.Desktop.isDesktopSupported()
+        && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.APP_QUIT_STRATEGY))
+      java.awt.Desktop.getDesktop()
+          .setQuitStrategy(java.awt.desktop.QuitStrategy.CLOSE_ALL_WINDOWS);
+  }
+
   public static void open(SqliteStore store, Path root) {
     FlatDarkLaf.setup();
     SwingUtilities.invokeLater(
@@ -701,6 +710,7 @@ public final class App {
           App app = new App(store, root);
           app.placeWindow();
           app.frame.setVisible(true);
+          closeWindowsOnQuit();
           app.startAudio();
           app.media = WindowsMedia.open(b -> SwingUtilities.invokeLater(() -> app.remote(b)));
           new Timer(33, e -> app.tick()).start();

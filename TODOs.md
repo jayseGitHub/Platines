@@ -31,7 +31,9 @@
 - [ ] Linux : essayer la transcription des paroles
 - [ ] Linux : le libellé « Headphones » est coupé dans la table de mixage
 - [ ] Linux : boutons du casque (MPRIS)
-- [ ] macOS : rien d'essayé ; il faut un Mac (ou les machines macOS de GitHub Actions)
+- [ ] macOS : jamais lancé ; il faut un Mac (ou les machines macOS de GitHub Actions) : build,
+      ouverture de `Platines.app`, ffmpeg trouvé depuis le Finder, ⌘Q, son et casque, boutons du
+      casque absents
 
 ## Android
 - [ ] Onde défilante : effet sur la batterie à observer

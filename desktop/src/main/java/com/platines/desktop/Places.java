@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /** Les dossiers qui changent d'un système à l'autre : données, musique, base de Mixxx. */
 public final class Places {
@@ -18,6 +19,23 @@ public final class Places {
   /** Le dossier de musique de la personne. */
   public static Path music() {
     return music(os(), System.getenv(), home());
+  }
+
+  /** La commande ffmpeg : celle fournie avec Platines, sinon celle du système. */
+  public static String ffmpeg() {
+    String set = System.getProperty("platines.ffmpeg");
+    return set != null ? set : ffmpeg(os(), Files::isExecutable);
+  }
+
+  // Sous macOS, une application ouverte depuis le Finder ne voit pas le PATH du terminal : on
+  // regarde là où Homebrew et MacPorts installent ffmpeg.
+  static String ffmpeg(String os, Predicate<Path> executable) {
+    if (os.startsWith("Mac"))
+      for (String folder : List.of("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin")) {
+        Path found = Path.of(folder, "ffmpeg");
+        if (executable.test(found)) return found.toString();
+      }
+    return "ffmpeg";
   }
 
   static Path data(String os, Map<String, String> env, Path home) {

@@ -5,6 +5,9 @@
 - Linux (expérimental) : paquet autonome `./gradlew :desktop:pcTar`, données dans
   `~/.local/share/Platines`, dossier de musique du bureau, base de Mixxx trouvée. Le son n'a pas
   été essayé
+- macOS (expérimental, jamais lancé sur un Mac) : `./gradlew :desktop:pcMacZip`, données dans
+  `~/Library/Application Support/Platines`, ffmpeg de Homebrew trouvé depuis le Finder, ⌘Q qui
+  enregistre avant de quitter
 
 ## 0.25.0 — 2026-12-26
 
