@@ -4,10 +4,47 @@ Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fo
 automatique, plusieurs sorties audio. Sur PC (Java 25 + Swing) et sur Android, avec le même
 `core`.
 
-*A light two-deck DJ player for Windows and Android (Java, no Kotlin), with a shared `core`. The
-documentation is in French; the application is translated into 24 languages.*
+*A lightweight two-deck DJ player for Windows and Android. [English summary](#in-english) below; the
+rest of this page is in French.*
 
 ![La fenêtre de Platines sur PC, avec des morceaux inventés](docs/capture.png)
+
+## In English
+
+Platines is a simpler take on [Mixxx](https://mixxx.org): two decks, one queue on each side, manual
+or automatic crossfading (Auto DJ). It is written in Java 25, without Kotlin, and the PC and Android
+apps share the same `core`. The interface is translated into 24 languages, English included.
+
+**On both Windows and Android**
+
+- Two decks with scrolling waveforms, crossfader, Auto DJ and on-demand fade
+- A queue per side, library search and shuffle, split the list between the two decks
+- Listening history, thumbs up and down
+- "Four lanes", a rhythm game that follows the track being played
+- Headset and media buttons: play, pause, next track
+
+**On Windows only**
+
+- Several audio outputs: speakers, headphones for pre-listening, or a Y splitter cable
+- BPM, key, loudness (ITU-R BS.1770) and silence analysis; these are estimates
+- Write BPM, key and ReplayGain into MP3 and Ogg Vorbis files, only when you ask
+- Local lyrics transcription with faster-whisper: nothing is uploaded
+- Import of an existing Mixxx library, keyboard shortcuts
+
+**Build from source** (on Windows 10 or 11, with Git and JDK 25)
+
+| Target | Also needs | Command |
+|---|---|---|
+| Run on PC | FFmpeg in the PATH | `.\gradlew installDist`, then `.\desktop\build\install\Platines\bin\Platines.bat` |
+| Standalone `.exe` | FFmpeg in the PATH | `.\gradlew :desktop:pcZip` |
+| Android APK (Android 11+) | Android SDK, platform 37 and build-tools 36.0.0 | `.\gradlew :app:assembleRelease` |
+
+Lyrics transcription also needs [uv](https://docs.astral.sh/uv/): see the two commands under
+[Paroles](#paroles). The APK is signed with your machine's debug key, and the Windows zip bundles your
+own FFmpeg, so redistributing it means providing FFmpeg's source as well.
+
+Code under the [Apache 2.0 license](LICENSE). Pull requests are welcome; please run `.\gradlew test`
+first (it needs the Android SDK; without it, `.\gradlew :core:test :desktop:test`).
 
 ## Prérequis
 
