@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Décode un fichier entier avec plusieurs paquets par tampon, ce qui demande le mode asynchrone et
  * Android 15. Autrement le décodeur Vorbis n'en prend qu'un à la fois : 46 s au lieu de 2 pour un
- * morceau de 4 min 30 sur un Galaxy A17.
+ * morceau de 4 min 30 sur un téléphone d'entrée de gamme.
  */
 @TargetApi(35)
 final class GroupedDecode {

@@ -35,7 +35,7 @@ final class AudioFileReader implements AutoCloseable {
 
   /**
    * @param whole pour lire tout le fichier au plus vite : de bien plus gros paquets en MP3, au son
-   *     identique mais trois à cinq fois plus rapides à décoder sur un Galaxy A17
+   *     identique mais trois à cinq fois plus rapides à décoder sur un téléphone d'entrée de gamme
    */
   AudioFileReader(String path, double fromSeconds, boolean whole) throws IOException {
     fromUs = Math.round(Math.max(0, fromSeconds) * 1e6);

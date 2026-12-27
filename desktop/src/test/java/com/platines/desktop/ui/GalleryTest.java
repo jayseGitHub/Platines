@@ -124,7 +124,7 @@ public class GalleryTest {
         () -> {
           try {
             FlatDarkLaf.setup();
-            app = new App(store, tmp, SOUND, List.of("Enceintes", "JBL"));
+            app = new App(store, tmp, SOUND, List.of("Enceintes", "Bluetooth"));
             take(store);
           } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -312,7 +312,7 @@ public class GalleryTest {
     g = "outputs";
     var form =
         new OutputsDialog.Form(
-            List.of("Enceintes", "Casque USB", "JBL"),
+            List.of("Enceintes", "Casque USB", "Bluetooth"),
             List.of(
                 new com.platines.core.Output(
                     "Enceintes", com.platines.core.Output.Role.MASTER, 0)));

@@ -323,7 +323,8 @@ public class DesktopTest {
   public void outputsRoundTrip() {
     List<Output> o =
         List.of(
-            new Output("Haut-parleurs (JBL | x)", Role.MASTER, 0), new Output("B", Role.CUE, 180));
+            new Output("Haut-parleurs (Bluetooth | x)", Role.MASTER, 0),
+            new Output("B", Role.CUE, 180));
     assertEquals(o, Output.parse(Output.format(o)));
   }
 

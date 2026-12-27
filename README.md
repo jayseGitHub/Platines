@@ -1,11 +1,13 @@
 # Platines
 
-> **Où c'est** (hors git) : à lancer `dist/release/windows/Platines/Platines.exe` · à installer `dist/release/android/Platines.apk` · images `captures/` · jetable `build/`.
-> Refaire : `.\gradlew :desktop:pcZip :app:assembleRelease`.
-
 Un Mixxx en plus simple : deux platines, une file d'attente de chaque côté, fondu manuel ou
 automatique, plusieurs sorties audio. Sur PC (Java 21 + Swing) et sur Android, avec le même
 `core`.
+
+*A light two-deck DJ player for Windows and Android (Java, no Kotlin), with a shared `core`. The
+documentation is in French; the application is translated into 24 languages.*
+
+![La fenêtre de Platines sur PC, avec des morceaux inventés](docs/capture.png)
 
 ## Lancer
 
@@ -33,12 +35,14 @@ Java et ffmpeg inclus, rien à installer sur le PC de destination :
 
 Résultat : `dist\release\Platines-windows.zip` (environ 115 Mo) à dézipper n'importe où, et la
 version déjà dézippée dans `dist\release\windows\Platines\Platines.exe`. ffmpeg est copié depuis
-le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.txt`.
+le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.txt`. Ce zip est fait
+pour un usage personnel : le redistribuer demande aussi de fournir le code source de ce ffmpeg.
 
 ## Utiliser
 
 - Les boutons sont des pictos ; au survol, une infobulle donne le nom du bouton et ce qu'il fait.
-  Toutes sont dans la [galerie](docs/galerie.html).
+  Toutes sont dans la [galerie](docs/galerie.html) (une page à
+  télécharger puis à ouvrir dans un navigateur).
 - Sélectionner des morceaux dans la liste, puis le picto **flèche vers la barre** de gauche ou de
   droite (ajouter à la file) ou le **Y** (scinder en deux).
 - La **recherche** porte sur l'artiste, le titre, l'album, le chemin et, à partir de trois
@@ -154,6 +158,8 @@ quand Auto DJ enchaîne. Les paroles s'affichent quand le morceau en a.
 
 ## Android
 
+Il faut le SDK Android (`ANDROID_HOME`, ou `sdk.dir` dans `local.properties`).
+
 ```powershell
 .\gradlew :app:assembleRelease
 ```
@@ -168,7 +174,7 @@ l'une à l'autre garde la base.
 
 Android 11 ou plus, en portrait. Au premier lancement, autoriser l'accès à la musique : tout ce
 qu'Android recense est listé, plus les fichiers posés dans
-`Android/data/com.platines/files/Music`.
+`Android/data/com.gtour.platines/files/Music`.
 
 - **Platines** : les deux platines, le crossfader, **Auto DJ** et **Fondu**. L'onde zoomée défile
   comme sur le PC : la glisser, ou toucher le morceau entier en dessous, déplace la lecture. Un double appui sur le crossfader le remet au milieu.
@@ -191,8 +197,8 @@ sur une platine ou parmi les quatre premiers d'une file, puis gardées dans la b
 prend l'essentiel du temps : les MP3 passent par de gros paquets, les Ogg Vorbis aussi à partir
 d'Android 15 (avant, compter près d'une minute par morceau).
 
-Essayer depuis le PC : `python tools/android.py ../Platines on` dans `android-kit` (port 8783,
-routes dans `app/src/debug/java/com/platines/android/DebugApi.java`).
+La variante `debug` écoute en plus sur le port 8783, en boucle locale seulement et après activation
+par `adb` (routes dans `app/src/debug/java/com/platines/android/DebugApi.java`).
 
 ## Écrire dans les fichiers
 
@@ -223,8 +229,8 @@ les fichiers**. Platines ne le fait jamais de lui-même.
   Swing, JavaSound ni JDBC, pour être repris tel quel par Android. Aucun texte d'interface : les
   travaux de fond remontent des `Progress`. Schéma SQL dans `core/src/main/resources/schema.sql`.
 - `desktop/` : ffmpeg, JavaSound, sqlite-jdbc, parcours des dossiers, import Mixxx, interface Swing.
-- Textes de l'interface : `desktop/src/main/resources/i18n/messages_fr.properties` et `_en`. Un test
-  vérifie que les deux ont les mêmes clés.
+- Textes de l'interface : `desktop/src/main/resources/i18n/messages_*.properties`, partagés avec
+  Android. Un test vérifie qu'ils ont tous les mêmes clés.
 
 ## Vérifier
 
@@ -237,3 +243,8 @@ Les tests n'ouvrent aucune sortie audio. Deux outils en plus :
 - `Platines.bat --db <copie.db> --bench 30` compare l'analyse maison à celle de Mixxx.
 - `Platines.bat --db <copie.db> --shot <image.png>` dessine la fenêtre hors écran. À lancer sur une
   copie de la base : la commande remplit les files. `--lang de` (ou un autre code de langue) force la langue.
+
+## Licence
+
+Code sous [licence Apache 2.0](LICENSE), © 2026 jayseGitHub. Composants tiers : voir
+[CREDITS.md](CREDITS.md).

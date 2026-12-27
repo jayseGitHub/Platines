@@ -81,7 +81,7 @@ public class ButtonsTest {
   }
 
   private void build() {
-    app = new App(store, tmp, CONSTANT, List.of("Enceintes", "JBL"));
+    app = new App(store, tmp, CONSTANT, List.of("Enceintes", "Bluetooth"));
     mixer = app.mixer();
     session = app.session();
   }
@@ -600,12 +600,12 @@ public class ButtonsTest {
         () -> {
           @SuppressWarnings("unchecked")
           javax.swing.JComboBox<String> right = all(app.right, javax.swing.JComboBox.class).get(0);
-          right.setSelectedItem("JBL");
-          assertEquals("JBL", deck(Side.RIGHT).route());
+          right.setSelectedItem("Bluetooth");
+          assertEquals("Bluetooth", deck(Side.RIGHT).route());
           assertEquals("", deck(Side.LEFT).route());
-          assertEquals("JBL", store.setting("output.RIGHT", ""));
+          assertEquals("Bluetooth", store.setting("output.RIGHT", ""));
           build();
-          assertEquals("JBL", deck(Side.RIGHT).route(), "Le choix survit au redémarrage");
+          assertEquals("Bluetooth", deck(Side.RIGHT).route(), "Le choix survit au redémarrage");
         });
   }
 

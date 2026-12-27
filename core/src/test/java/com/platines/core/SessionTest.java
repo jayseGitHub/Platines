@@ -370,7 +370,7 @@ public class SessionTest {
     mixer.setHeadMix(0.7);
     session.setFadeSeconds(12);
     Levels.save(store, mixer, session);
-    Levels.saveRoute(store, Side.RIGHT, "JBL");
+    Levels.saveRoute(store, Side.RIGHT, "Bluetooth");
     Mixer again = new Mixer(constant());
     Session other = new Session(again, store);
     Levels.restore(store, again, other);
@@ -379,7 +379,7 @@ public class SessionTest {
     assertEquals(0.3, again.headphones(), 1e-6);
     assertEquals(0.7, again.headMix(), 1e-6);
     assertEquals(12, other.fadeSeconds(), 1e-6);
-    assertEquals("JBL", again.deck(Side.RIGHT).route());
+    assertEquals("Bluetooth", again.deck(Side.RIGHT).route());
   }
 
   final MemStore store = new MemStore();
@@ -657,7 +657,7 @@ public class SessionTest {
   public void aDeckWithItsOwnOutputLeavesTheMainMix() {
     float[] own = new float[out.length], other = new float[out.length];
     session.load(Side.RIGHT, track(1, 20));
-    mixer.deck(Side.RIGHT).setRoute("JBL");
+    mixer.deck(Side.RIGHT).setRoute("Bluetooth");
     session.togglePlay(Side.RIGHT);
     mixer.setCrossfader(1);
     for (int i = 0; i < 5; i++) {

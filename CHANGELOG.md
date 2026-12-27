@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0 — 2026-12-26
+
+- Android : l'identifiant de l'application devient `com.gtour.platines`. Elle s'installe **à côté**
+  des versions précédentes, sans reprendre leur historique, leurs pouces ni leurs files
+- Sources sous licence Apache 2.0
+
 ## 0.23.0 — 2026-12-26
 
 - Android, **Platines** : l'onde du PC. En haut une vue zoomée de 12 s qui défile sous une tête de
@@ -42,7 +48,7 @@
 
 - **Quatre pistes** : les notes sont enregistrées dans la base et relues ensuite (PC et Android) ;
   elles sont refaites si le fichier ou son BPM change
-- Android, préparation des notes et de l'onde bien plus rapide : sur un Galaxy A17 écran allumé, le
+- Android, préparation des notes et de l'onde bien plus rapide : sur un téléphone d'entrée de gamme, écran allumé, le
   décodage d'un Ogg de 4 min 30 passe d'environ 45 s à 3 s, celui d'un MP3 d'environ 4 s à 1 s
 - Android : les morceaux des platines puis les quatre premiers de chaque file sont préparés dès
   qu'ils y sont, sans ouvrir le jeu, plusieurs à la fois

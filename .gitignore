@@ -8,3 +8,8 @@ __pycache__/
 # Sorties, mêmes dossiers dans tous les projets
 /dist/
 /travail/
+
+# Propres à chaque machine, ou secrets
+local.properties
+*.keystore
+*.jks

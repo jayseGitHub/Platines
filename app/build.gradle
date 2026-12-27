@@ -9,11 +9,11 @@ android {
     buildToolsVersion "36.0.0"
 
     defaultConfig {
-        applicationId "com.platines"
+        applicationId "com.gtour.platines"
         minSdk = libs.versions.minSdk.get().toInteger()
         targetSdk = libs.versions.targetSdk.get().toInteger()
-        versionCode 23
-        versionName "0.23.0"
+        versionCode 24
+        versionName "0.24.0"
     }
 
     compileOptions {
