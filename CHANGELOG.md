@@ -1,5 +1,11 @@
 # Changelog
 
+## À venir
+
+- Linux (expérimental) : paquet autonome `./gradlew :desktop:pcTar`, données dans
+  `~/.local/share/Platines`, dossier de musique du bureau, base de Mixxx trouvée. Le son n'a pas
+  été essayé
+
 ## 0.25.0 — 2026-12-26
 
 - Android : les boutons des écouteurs commandent Platines (un clic : lecture ou pause ; deux :

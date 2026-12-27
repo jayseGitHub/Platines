@@ -40,11 +40,16 @@ spotless {
     }
 }
 
-// Version PC autonome (Windows) : Platines.exe + Java réduit + ffmpeg, via jpackage.
-// Ne dépend pas de installDist : on peut construire pendant que Platines.bat tourne.
-//   gradlew :desktop:pcZip  ->  desktop/build/pc/Platines-windows.zip
-// ffmpeg est pris dans le PATH, ou dans -PffmpegDir=<dossier contenant ffmpeg.exe>.
+// Version PC autonome : Platines + Java réduit, via jpackage, qui ne construit que pour le système
+// sur lequel il tourne. Ne dépend pas de installDist : on peut construire pendant que Platines.bat
+// tourne.
+//   Windows : gradlew :desktop:pcZip    ->  dist/release/Platines-windows.zip (ffmpeg inclus)
+//   Linux   : ./gradlew :desktop:pcTar  ->  dist/release/Platines-linux.tar.gz (ffmpeg du système)
+// Sous Windows, ffmpeg est pris dans le PATH, ou dans -PffmpegDir=<dossier contenant ffmpeg.exe>.
 def isWindows = System.getProperty('os.name').startsWith('Windows')
+def isLinux = System.getProperty('os.name') == 'Linux'
+def sqliteNative = 'org/sqlite/native/' + (isWindows ? 'Windows' : 'Linux') + '/' +
+        (System.getProperty('os.arch') == 'aarch64' ? 'aarch64' : 'x86_64')
 def ffmpegDir = providers.gradleProperty('ffmpegDir').map { file(it) }.orElse(providers.provider {
     System.getenv('PATH').split(File.pathSeparator).findAll { it }.collect { new File(it) }
             .find { new File(it, 'ffmpeg.exe').isFile() }
@@ -52,7 +57,7 @@ def ffmpegDir = providers.gradleProperty('ffmpegDir').map { file(it) }.orElse(pr
 
 // sqlite-jdbc embarque une bibliothèque native par OS et par processeur : on ne garde que la nôtre.
 tasks.register('pcSqlite', Zip) {
-    archiveFileName = 'sqlite-jdbc-windows.jar'
+    archiveFileName = 'sqlite-jdbc-native.jar'
     destinationDirectory = layout.buildDirectory.dir('pc-sqlite')
     from({
         zipTree(configurations.runtimeClasspath.files.find { it.name.startsWith('sqlite-jdbc') })
@@ -60,30 +65,33 @@ tasks.register('pcSqlite', Zip) {
         exclude { e ->
             def p = e.relativePath.pathString
             p.startsWith('org/sqlite/native/') &&
-                    !(e.directory ? 'org/sqlite/native/Windows/x86_64'.startsWith(p) || p.startsWith('org/sqlite/native/Windows/x86_64')
-                            : p.startsWith('org/sqlite/native/Windows/x86_64/'))
+                    !(e.directory ? sqliteNative.startsWith(p) || p.startsWith(sqliteNative)
+                            : p.startsWith(sqliteNative + '/'))
         }
     }
 }
 
 tasks.register('pcInput', Sync) {
-    onlyIf { isWindows }
+    onlyIf { isWindows || isLinux }
     into layout.buildDirectory.dir('pc-input')
     from tasks.named('jar')
     from tasks.named('pcSqlite')
     from(configurations.runtimeClasspath) {
         exclude 'sqlite-jdbc*.jar'
     }
-    from(ffmpegDir) {
-        include 'ffmpeg.exe'
-    }
-    // Licence de ffmpeg (GPL pour les builds Gyan), à côté du dossier bin.
-    from(ffmpegDir.map { new File(it.parentFile, 'LICENSE') }) {
-        rename { 'ffmpeg-LICENSE.txt' }
-    }
-    doFirst {
-        if (!ffmpegDir.isPresent()) {
-            throw new GradleException('ffmpeg.exe introuvable : -PffmpegDir=<dossier>')
+    // Sous Linux, ffmpeg est celui de la distribution.
+    if (isWindows) {
+        from(ffmpegDir) {
+            include 'ffmpeg.exe'
+        }
+        // Licence de ffmpeg (GPL pour les builds Gyan), à côté du dossier bin.
+        from(ffmpegDir.map { new File(it.parentFile, 'LICENSE') }) {
+            rename { 'ffmpeg-LICENSE.txt' }
+        }
+        doFirst {
+            if (!ffmpegDir.isPresent()) {
+                throw new GradleException('ffmpeg.exe introuvable : -PffmpegDir=<dossier>')
+            }
         }
     }
 }
@@ -91,15 +99,15 @@ tasks.register('pcInput', Sync) {
 abstract class FsOps {
     @Inject abstract FileSystemOperations getFs()
 }
-// Dans dist/release/windows/Platines, comme tous les projets.
+// Dans dist/release/<système>/Platines, comme tous les projets.
 // -PpcDir=<nom> : dans desktop/build/<nom>, par exemple pendant que Platines.exe tourne.
 def pcImageDir = providers.gradleProperty('pcDir').isPresent()
         ? layout.buildDirectory.dir(providers.gradleProperty('pcDir').get()).get().asFile
-        : rootProject.file('dist/release/windows')
+        : rootProject.file(isWindows ? 'dist/release/windows' : 'dist/release/linux')
 tasks.register('pcImage', Exec) {
     group = 'distribution'
-    description = 'Platines.exe autonome (jpackage, Java réduit et ffmpeg inclus), Windows seulement'
-    onlyIf { isWindows }
+    description = 'Application autonome (jpackage, Java réduit inclus), Windows ou Linux'
+    onlyIf { isWindows || isLinux }
     dependsOn 'pcInput'
     def input = layout.buildDirectory.dir('pc-input')
     inputs.dir(input)
@@ -116,14 +124,17 @@ tasks.register('pcImage', Exec) {
     }
     executable "${System.getProperty('java.home')}/bin/jpackage"
     args '--type', 'app-image', '--name', 'Platines', '--app-version', '0.25.0',
-            '--icon', file('src/main/resources/icon/app.ico').path,
+            '--icon', file(isWindows ? 'src/main/resources/icon/app.ico'
+                    : 'src/main/resources/icon/256.png').path,
             '--input', input.get().asFile.path, '--main-jar', 'desktop.jar',
             '--main-class', application.mainClass.get(),
             '--java-options', '--enable-native-access=ALL-UNNAMED',
             '--java-options', '-Xmx512m',
-            '--java-options', '-Dplatines.ffmpeg=$APPDIR\\ffmpeg.exe',
             '--add-modules', 'java.base,java.desktop,java.sql,java.logging,jdk.unsupported',
             '--dest', dest.path
+    if (isWindows) {
+        args '--java-options', '-Dplatines.ffmpeg=$APPDIR\\ffmpeg.exe'
+    }
 }
 
 tasks.register('pcZip', Zip) {
@@ -133,5 +144,18 @@ tasks.register('pcZip', Zip) {
     dependsOn 'pcImage'
     from(pcImageDir) { include 'Platines/**' }
     archiveFileName = 'Platines-windows.zip'
+    destinationDirectory = rootProject.file('dist/release')
+}
+
+// En tar et non en zip : les droits d'exécution sont gardés.
+tasks.register('pcTar', Tar) {
+    group = 'distribution'
+    description = 'dist/release/Platines-linux.tar.gz'
+    onlyIf { isLinux }
+    dependsOn 'pcImage'
+    from(pcImageDir) { include 'Platines/**' }
+    useFileSystemPermissions()
+    compression = Compression.GZIP
+    archiveFileName = 'Platines-linux.tar.gz'
     destinationDirectory = rootProject.file('dist/release')
 }

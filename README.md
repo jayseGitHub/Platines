@@ -110,6 +110,40 @@ version déjà dézippée dans `dist\release\windows\Platines\Platines.exe`. ffm
 le PATH de la machine de build, avec sa licence (GPL) dans `app\ffmpeg-LICENSE.txt`. Ce zip est fait
 pour un usage personnel : le redistribuer demande aussi de fournir le code source de ce ffmpeg.
 
+## Linux (expérimental)
+
+La version PC se compile, passe ses tests et s'ouvre sous Linux (essayée dans des conteneurs
+Ubuntu 24.04 et Debian 13, sur un écran virtuel). **Le son n'a jamais été écouté** sur une machine
+Linux : la lecture, la préécoute au casque et le branchement d'un appareil en cours de route restent
+à vérifier.
+
+Il faut un JDK 25, `ffmpeg` et `binutils`. Depuis les sources :
+
+```bash
+./gradlew installDist
+./desktop/build/install/Platines/bin/Platines
+```
+
+Application autonome, Java inclus :
+
+```bash
+./gradlew :desktop:pcTar
+```
+
+Résultat : `dist/release/Platines-linux.tar.gz` (environ 35 Mo), à décompresser n'importe où, puis
+lancer `Platines/bin/Platines`. `ffmpeg` n'est pas dedans : l'installer avec la distribution.
+
+La base est dans `~/.local/share/Platines/` (ou `$XDG_DATA_HOME/Platines/`) et la musique est prise
+dans le dossier de musique du bureau (`~/Music`, `~/Musique`…). Les boutons d'un casque ne
+commandent pas Platines sous Linux.
+
+Pour les paroles (pas essayé sous Linux) :
+
+```bash
+uv venv ~/.local/share/Platines/paroles/venv --python 3.12
+uv pip install --python ~/.local/share/Platines/paroles/venv/bin/python faster-whisper==1.2.1
+```
+
 ## Utiliser
 
 - Les boutons sont des pictos ; au survol, une infobulle donne le nom du bouton et ce qu'il fait.

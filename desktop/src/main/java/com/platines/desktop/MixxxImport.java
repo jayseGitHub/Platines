@@ -20,8 +20,7 @@ public final class MixxxImport {
   private MixxxImport() {}
 
   public static Path defaultDatabase() {
-    String local = System.getenv("LOCALAPPDATA");
-    return Path.of(local == null ? "." : local, "Mixxx", "mixxxdb.sqlite");
+    return Places.mixxx(Places.os(), System.getenv(), Places.home());
   }
 
   static Result run(Path mixxxDb, Path root, SqliteStore store) throws IOException, SQLException {

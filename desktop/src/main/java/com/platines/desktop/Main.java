@@ -22,10 +22,8 @@ public final class Main {
   private Main() {}
 
   public static void main(String[] args) throws Exception {
-    String local = System.getenv("LOCALAPPDATA");
-    Path db =
-        Path.of(local == null ? System.getProperty("user.home") : local, "Platines", "platines.db");
-    Path music = Path.of(System.getProperty("user.home"), "Music");
+    Path db = Places.data().resolve("platines.db");
+    Path music = Places.music();
     boolean importMixxx = false, scan = false;
     int bench = 0;
     File shot = null;

@@ -90,8 +90,10 @@ public class GlyphsTest {
               String title = (String) table.getValueAt(row, 1);
               Component cell = table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
               String wanted = Glyphs.family(title);
-              if (wanted != null) assertTrue(cell.getFont().getFamily().startsWith(wanted), title);
-              else assertEquals(table.getFont(), cell.getFont());
+              if (wanted == null) assertEquals(table.getFont(), cell.getFont());
+              // Ces polices sont celles de Windows : ailleurs, Java puise dans celles du système.
+              else if (installed(wanted))
+                assertTrue(cell.getFont().getFamily().startsWith(wanted), title);
             }
             String shots = System.getProperty("platines.shots");
             if (shots != null) {
@@ -110,6 +112,13 @@ public class GlyphsTest {
             }
           });
     }
+  }
+
+  private static boolean installed(String family) {
+    return List.of(
+            java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getAvailableFontFamilyNames())
+        .contains(family);
   }
 
   private static void save(Container pane, int w, int h, String folder, String name) {

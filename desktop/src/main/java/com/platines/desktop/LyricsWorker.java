@@ -37,9 +37,7 @@ public final class LyricsWorker implements AutoCloseable {
 
   static Path home() {
     String set = System.getProperty("platines.paroles");
-    if (set != null) return Path.of(set);
-    String local = System.getenv("LOCALAPPDATA");
-    return Path.of(local == null ? System.getProperty("user.home") : local, "Platines", "paroles");
+    return set != null ? Path.of(set) : Places.data().resolve("paroles");
   }
 
   private static Path python() {

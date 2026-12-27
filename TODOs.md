@@ -25,6 +25,14 @@
       morceaux une piste reste presque vide
 - [ ] Quatre pistes : régler à l'usage les notes à maintenir (au moins un temps et 0,6 s)
 
+## Linux et macOS
+- [ ] Linux : écouter sur une vraie machine (lecture, casque sur une seconde sortie, appareil
+      débranché), puis mettre à jour le comparatif
+- [ ] Linux : essayer la transcription des paroles
+- [ ] Linux : le libellé « Headphones » est coupé dans la table de mixage
+- [ ] Linux : boutons du casque (MPRIS)
+- [ ] macOS : rien d'essayé ; il faut un Mac (ou les machines macOS de GitHub Actions)
+
 ## Android
 - [ ] Onde défilante : effet sur la batterie à observer
 - [ ] Vérifier qu'une nouvelle écoute affiche « En entier » ou « Lancé seul » dans l'historique
