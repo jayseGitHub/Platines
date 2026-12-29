@@ -368,6 +368,7 @@ public class ButtonsTest {
                     "Sorties audio…",
                     "Quatre pistes…",
                     "Annonces en plein écran",
+                    "Karaoké",
                     "Raccourcis clavier…",
                     "Langue / Language"),
                 all(app.menu, AbstractButton.class).stream()

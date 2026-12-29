@@ -1,6 +1,8 @@
 # TODOs
 
 ## PC
+- [ ] Karaoké : essayer sur de vrais morceaux (calage des lignes, couleur) ; le temps mot par mot
+      demanderait de le garder à la transcription
 - [ ] Quatre pistes à plusieurs : essayer sur un vrai clavier (touches perdues à deux et trois),
       en plein écran avec un puis deux écrans
 - [ ] Annonces en plein écran : essayer en vrai, avec un puis deux écrans (durées : 2 s, 8 s, 3 s)

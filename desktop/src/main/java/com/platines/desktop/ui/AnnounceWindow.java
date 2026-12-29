@@ -16,6 +16,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JPanel;
 import javax.swing.JWindow;
 import javax.swing.UIManager;
@@ -56,15 +57,16 @@ final class AnnounceWindow extends JWindow {
    * @param card l'annonce du moment, ou null
    * @param home l'écran de la fenêtre principale
    * @param minimized la fenêtre principale est réduite
-   * @param busy l'écran de « Quatre pistes » quand il est ouvert, sinon null : on ne le couvre pas
+   * @param busy les écrans du jeu et du karaoké ouverts : on ne les couvre pas
    */
-  void update(Announce.Card card, GraphicsDevice home, boolean minimized, GraphicsDevice busy) {
+  void update(
+      Announce.Card card, GraphicsDevice home, boolean minimized, Set<GraphicsDevice> busy) {
     if (card == null) dismissed = false;
     GraphicsDevice other = other(home);
     GraphicsDevice target = other != null ? other : home;
     // Réduite, la fenêtre principale ne fait plus surgir d'annonce par-dessus les autres
     // programmes.
-    if (card == null || dismissed || target.equals(busy) || (other == null && minimized)) {
+    if (card == null || dismissed || busy.contains(target) || (other == null && minimized)) {
       setVisible(false);
       return;
     }
@@ -115,10 +117,10 @@ final class AnnounceWindow extends JWindow {
     }
   }
 
-  private record Line(String text, Font font, Color color) {}
+  record Line(String text, Font font, Color color) {}
 
   // Sur une ligne si possible, sinon deux ; la taille diminue tant que ça dépasse.
-  private static List<Line> fit(Graphics2D g, String text, int size, int width, Color color) {
+  static List<Line> fit(Graphics2D g, String text, int size, int width, Color color) {
     Font base = UIManager.getFont("Label.font");
     if (base == null) base = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
     for (int s = size; ; s = s * 9 / 10) {

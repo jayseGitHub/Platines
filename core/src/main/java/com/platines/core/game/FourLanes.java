@@ -1,6 +1,7 @@
 package com.platines.core.game;
 
 import com.platines.core.Deck;
+import com.platines.core.Follower;
 import com.platines.core.Lyrics;
 import com.platines.core.Mixer;
 import com.platines.core.Session;
@@ -83,7 +84,7 @@ public final class FourLanes {
   private final Set<Long> pending = new HashSet<>();
   private final GameClock clock = new GameClock();
   private final List<Player> players = new ArrayList<>();
-  private Side followed;
+  private final Follower follower;
   private String runName = "";
   private boolean auto, backdrop, offered;
   private int delay;
@@ -116,6 +117,7 @@ public final class FourLanes {
     this.ui = ui;
     this.latency = latency;
     this.words = words;
+    this.follower = new Follower(mixer, session);
     backdrop = !store.setting("gameBackdrop", "true").equals("false");
     delay = Math.max(-DELAY_MAX, Math.min(DELAY_MAX, number("gameLatency", 0)));
     setPlayers(1);
@@ -363,19 +365,9 @@ public final class FourLanes {
     return a == null ? b == null : b != null && a.id() == b.id();
   }
 
-  /** La platine qu'on entend ; on ne change pas pour un rien au milieu d'un fondu. */
+  /** La platine qu'on entend. */
   public Side follow() {
-    Side wanted = session.currentSide();
-    if (followed != null && wanted != followed) {
-      boolean both = mixer.deck(followed).playing() && mixer.deck(wanted).playing();
-      if (both && gain(wanted) <= gain(followed) * 1.15) return followed;
-    }
-    followed = wanted;
-    return followed;
-  }
-
-  private double gain(Side side) {
-    return mixer.deck(side).volume() * Mixer.fadeGain(mixer.crossfader(), side);
+    return follower.side();
   }
 
   private void request(Track t) {

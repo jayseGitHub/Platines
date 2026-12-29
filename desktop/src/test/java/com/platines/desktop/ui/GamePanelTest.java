@@ -301,6 +301,90 @@ public class GamePanelTest {
         });
   }
 
+  /** Fenêtre créée sans être montrée : changer de cadre ne la ferme pas, et le choix est retenu. */
+  @Test
+  public void theGameMovesBetweenFullScreenAndAWindow() throws Exception {
+    App[] app = new App[1];
+    GameWindow[] window = new GameWindow[1];
+    edt(
+        () -> {
+          app[0] = new App(store, tmp, SILENCE, java.util.List.of("Enceintes"));
+          window[0] = app[0].gameWindow();
+          app[0].game = window[0];
+          window[0].addNotify();
+          ((javax.swing.JButton) find((java.awt.Container) window[0].getContentPane(), "screen"))
+              .doClick();
+          assertFalse(window[0].isUndecorated());
+          assertEquals("false", store.setting("gameFullScreen", ""));
+        });
+    // L'évènement « fermée » de l'ancien cadre arrive ensuite : la partie doit rester.
+    edt(
+        () -> {
+          assertTrue(app[0].game == window[0], "La fenêtre du jeu est oubliée");
+          assertTrue(window[0].isDisplayable());
+          window[0].dispose();
+        });
+    edt(
+        () -> {
+          assertNull(app[0].game);
+          GameWindow again = app[0].gameWindow();
+          assertFalse(again.isUndecorated(), "Le choix est retenu");
+          again.addNotify();
+          again.panel.key(
+              new KeyEvent(
+                  again.panel,
+                  KeyEvent.KEY_RELEASED,
+                  System.currentTimeMillis(),
+                  0,
+                  KeyEvent.VK_F11,
+                  KeyEvent.CHAR_UNDEFINED),
+              0);
+          assertTrue(again.isUndecorated(), "F11 revient au plein écran");
+          again.dispose();
+        });
+  }
+
+  /** En petite fenêtre et à trois, les barres passent à la ligne au lieu d'être coupées. */
+  @Test
+  public void theBarsWrapInASmallWindow() throws Exception {
+    store.setSetting("gamePlayers", "3");
+    store.setSetting("gameFullScreen", "false");
+    GameWindow[] window = new GameWindow[1];
+    edt(
+        () -> {
+          window[0] = new App(store, tmp, SILENCE, java.util.List.of("Enceintes")).gameWindow();
+          window[0].addNotify();
+          window[0].setSize(780, 560);
+          window[0].validate();
+        });
+    // La hauteur se corrige au changement de taille, qui arrive en évènement.
+    edt(() -> window[0].validate());
+    edt(
+        () -> {
+          window[0].validate();
+          var content = (java.awt.Container) window[0].getContentPane();
+          for (String name : new String[] {"players", "level3", "close", "screen", "reset"}) {
+            java.awt.Component part = find(content, name);
+            java.awt.Rectangle at =
+                javax.swing.SwingUtilities.convertRectangle(
+                    part.getParent(), part.getBounds(), content);
+            assertTrue(
+                new java.awt.Rectangle(content.getSize()).contains(at), name + " coupé : " + at);
+          }
+          String shots = System.getProperty("platines.shots");
+          if (shots != null) {
+            BufferedImage image =
+                new BufferedImage(
+                    content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            content.printAll(g);
+            g.dispose();
+            shot(image, "petite-fenetre.png");
+          }
+          window[0].dispose();
+        });
+  }
+
   @Test
   public void closingTheOldWindowKeepsTheNewOne() throws Exception {
     App[] app = new App[1];

@@ -10,7 +10,6 @@ import com.platines.core.game.Scene;
 import com.platines.core.game.SongMap;
 import com.platines.desktop.SqliteStore;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -69,6 +68,9 @@ final class GamePanel extends JPanel {
   private final JSlider delay = new JSlider(-FourLanes.DELAY_MAX, FourLanes.DELAY_MAX, 0);
   private final JLabel delayValue = new JLabel();
   private final JButton apply = new JButton();
+  private final JButton screen = new JButton();
+  private final JPanel bar = new JPanel();
+  private Runnable changeScreen = () -> {};
 
   GamePanel(
       Mixer mixer,
@@ -91,8 +93,8 @@ final class GamePanel extends JPanel {
     view = new GameView(scene);
     add(view, BorderLayout.CENTER);
 
-    JPanel first = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-    JPanel second = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+    JPanel first = new JPanel(new WrapLayout());
+    JPanel second = new JPanel(new WrapLayout());
     players.setName("players");
     players.setSelectedIndex(lanes.players() - 1);
     players.addActionListener(e -> setPlayers(players.getSelectedIndex() + 1));
@@ -115,6 +117,10 @@ final class GamePanel extends JPanel {
       names.add(new JLabel(Texts.t("game.player", p + 1)));
       addTo(first, names.get(p), level);
     }
+    screen.setName("screen");
+    screen.addActionListener(e -> changeScreen.run());
+    addTo(first, screen);
+    showFullScreen(true);
     JButton leave = new JButton(Texts.t("game.close"));
     leave.setName("close");
     leave.addActionListener(e -> close.run());
@@ -153,7 +159,15 @@ final class GamePanel extends JPanel {
     delay.setToolTipText(Texts.t("game.latency.tip"));
     addTo(second, auto, backdrop, delayLabel, delay, delayValue, reset);
 
-    JPanel bar = new JPanel(new java.awt.GridLayout(0, 1));
+    bar.setLayout(new javax.swing.BoxLayout(bar, javax.swing.BoxLayout.Y_AXIS));
+    // La hauteur des lignes dépend de la largeur : à refaire quand elle change.
+    bar.addComponentListener(
+        new java.awt.event.ComponentAdapter() {
+          @Override
+          public void componentResized(java.awt.event.ComponentEvent e) {
+            bar.revalidate();
+          }
+        });
     bar.add(first);
     bar.add(second);
     add(bar, BorderLayout.SOUTH);
@@ -275,6 +289,7 @@ final class GamePanel extends JPanel {
     switch (code) {
       case KeyEvent.VK_UNDEFINED,
           KeyEvent.VK_SPACE,
+          KeyEvent.VK_F11,
           KeyEvent.VK_SHIFT,
           KeyEvent.VK_CONTROL,
           KeyEvent.VK_ALT,
@@ -346,6 +361,16 @@ final class GamePanel extends JPanel {
     view.repaint();
   }
 
+  /** Ce que fait le bouton (et F11) : la fenêtre change de cadre. */
+  void onScreenButton(Runnable change) {
+    changeScreen = change;
+  }
+
+  /** Le bouton propose l'autre état. */
+  void showFullScreen(boolean full) {
+    screen.setText(Texts.t(full ? "game.window" : "game.fullscreen"));
+  }
+
   /** La scène d'un joueur, le premier étant 0. */
   Scene sceneOf(int player) {
     return lanes.scene(player);
@@ -380,6 +405,11 @@ final class GamePanel extends JPanel {
     // Un relâchement compte même si Ctrl est enfoncé : sinon la touche resterait « morte ».
     if (e.getID() == KeyEvent.KEY_RELEASED) {
       boolean mine = down.remove(code);
+      // Au relâchement : une touche gardée enfoncée se répète, la fenêtre clignoterait.
+      if (code == KeyEvent.VK_F11) {
+        changeScreen.run();
+        return true;
+      }
       int slot = slot(code);
       if (slot >= 0) lanes.release(slot / 4, slot % 4, age);
       return mine || slot >= 0;
@@ -392,6 +422,7 @@ final class GamePanel extends JPanel {
       pick(code);
       return true;
     }
+    if (code == KeyEvent.VK_F11) return true;
     int slot = slot(code);
     if (slot < 0 && code != KeyEvent.VK_SPACE && code != KeyEvent.VK_ESCAPE) return false;
     if (!down.add(code)) return true; // La répétition d'une touche gardée enfoncée.

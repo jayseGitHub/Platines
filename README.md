@@ -34,6 +34,7 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - Local lyrics transcription with faster-whisper: nothing is uploaded
 - Full-screen artist and title announcements at the start and end of each track, on a second
   screen if there is one
+- Karaoke: the transcribed lyrics of the track you hear, full screen or in a window
 - Import of an existing Mixxx library, keyboard shortcuts
 
 **Linux and macOS (experimental)**
@@ -322,10 +323,25 @@ début et à la fin de chaque morceau (sur PC seulement ; le choix est retenu).
   fenêtre. Elle ne prend pas le clavier, et un clic la chasse.
 - Sur l'écran de **Quatre pistes**, c'est le jeu qui montre l'annonce.
 
+## Karaoké
+
+Menu ≡ → **Karaoké** : les paroles du morceau qu'on entend, en grand sur fond noir, sur le second
+écran s'il y en a un (PC). La ligne chantée se colore à mesure, la suivante attend dessous, et trois
+points annoncent la reprise après un silence d'au moins 5 s.
+
+- `Échap` : fermer. `F11` : passer en fenêtre, et revenir. `Espace` : lecture ou pause.
+- Il faut des paroles : transcrites ou corrigées (voir [Paroles](#paroles)). Sans elles, comme
+  pendant une longue introduction, l'artiste et le titre s'affichent en grand. Des paroles masquées
+  restent masquées.
+- Sur l'écran du karaoké, les annonces en plein écran ne s'affichent pas : le titre y est déjà.
+- La transcription donne l'heure de chaque ligne, pas de chaque mot : la couleur avance
+  régulièrement d'un bout à l'autre de la ligne. Un calage faux se corrige dans **Paroles…**.
+
 ## Quatre pistes
 
 Menu ≡ → **Quatre pistes…** ouvre un jeu de rythme en plein écran, sur le second écran s'il y en a
-un. Il ne joue aucun son : il suit la platine qu'on entend et passe à l'autre quand Auto DJ
+un ; sur PC, **En fenêtre** (ou `F11`) le pose à côté des platines, et le choix est retenu. Il ne joue
+aucun son : il suit la platine qu'on entend et passe à l'autre quand Auto DJ
 enchaîne. Les paroles s'affichent quand le morceau en a. Sur PC :
 
 - `D` `F` `J` `K` : les quatre pistes, du grave à l'aigu. `Espace` : lecture ou pause de la platine

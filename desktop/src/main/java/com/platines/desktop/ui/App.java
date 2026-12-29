@@ -3,6 +3,7 @@ package com.platines.desktop.ui;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.platines.core.Announce;
 import com.platines.core.Decoder;
+import com.platines.core.Karaoke;
 import com.platines.core.Levels;
 import com.platines.core.Mixer;
 import com.platines.core.Output;
@@ -196,10 +197,12 @@ public final class App {
     Texts.use(language);
     store.setSetting("language", language);
     mixer.eject(mixer.preview());
-    boolean playingGame = game != null;
+    boolean playingGame = game != null, singing = karaoke != null;
     closeGame();
+    closeKaraoke();
     build();
     if (playingGame) openGame();
+    if (singing) openKaraoke();
     if (lastProgress != null) say(Texts.describe(lastProgress));
     if (!notice.getText().isEmpty()) notice.setText(Texts.t("outputs.skipped"));
   }
@@ -340,6 +343,14 @@ public final class App {
     announced.addActionListener(
         e -> store.setSetting("announce", Boolean.toString(announced.isSelected())));
     menu.add(announced);
+    karaokeItem = new JCheckBoxMenuItem(Texts.t("menu.karaoke"), karaoke != null);
+    karaokeItem.setToolTipText(Texts.tip("karaoke"));
+    karaokeItem.addActionListener(
+        e -> {
+          if (karaokeItem.isSelected()) openKaraoke();
+          else closeKaraoke();
+        });
+    menu.add(karaokeItem);
 
     JMenuItem keys = new JMenuItem(Texts.t("menu.shortcuts"));
     keys.setToolTipText(Texts.tip("shortcuts"));
@@ -506,6 +517,7 @@ public final class App {
         left.reloadLyrics();
         right.reloadLyrics();
         if (game != null) game.panel.reloadLyrics();
+        if (karaoke != null) karaoke.karaoke.reload();
       }
       shownRevision = revision;
       shownMinute = minute;
@@ -535,9 +547,45 @@ public final class App {
         card,
         frame.getGraphicsConfiguration().getDevice(),
         (frame.getExtendedState() & JFrame.ICONIFIED) != 0,
-        game != null && game.isVisible() && (game.getExtendedState() & JFrame.ICONIFIED) == 0
-            ? game.getGraphicsConfiguration().getDevice()
-            : null);
+        shownScreens(game, karaoke));
+  }
+
+  // Les écrans où le jeu ou le karaoké sont à voir.
+  private static java.util.Set<java.awt.GraphicsDevice> shownScreens(JFrame... windows) {
+    java.util.Set<java.awt.GraphicsDevice> screens = new java.util.HashSet<>();
+    for (JFrame w : windows)
+      if (w != null && w.isVisible() && (w.getExtendedState() & JFrame.ICONIFIED) == 0)
+        screens.add(w.getGraphicsConfiguration().getDevice());
+    return screens;
+  }
+
+  KaraokeWindow karaoke;
+  private JCheckBoxMenuItem karaokeItem;
+
+  private void openKaraoke() {
+    if (karaoke == null) karaoke = karaokeWindow();
+    karaokeItem.setSelected(true);
+    karaoke.open();
+  }
+
+  /** La fenêtre du karaoké, pas encore montrée. */
+  KaraokeWindow karaokeWindow() {
+    return new KaraokeWindow(
+        store,
+        frame.getGraphicsConfiguration().getDevice(),
+        new Karaoke(mixer, session, store, engine::latency),
+        side -> (side == Side.LEFT ? left : right).press("play"),
+        // L'évènement arrive plus tard : une autre fenêtre a pu être ouverte entre-temps.
+        window -> {
+          if (karaoke != window) return;
+          karaoke = null;
+          karaokeItem.setSelected(false);
+        });
+  }
+
+  private void closeKaraoke() {
+    if (karaoke != null) karaoke.dispose();
+    karaoke = null;
   }
 
   private void closeAnnounce() {
@@ -584,6 +632,7 @@ public final class App {
               return t;
             });
     return new GameWindow(
+        store,
         frame.getGraphicsConfiguration().getDevice(),
         worker,
         close ->
@@ -656,6 +705,7 @@ public final class App {
           left.lyricsChanged();
           right.lyricsChanged();
           if (game != null) game.panel.lyricsChanged();
+          if (karaoke != null) karaoke.karaoke.reload();
           background.execute(library::refreshLyrics);
         },
         this::closeLyrics);
@@ -727,6 +777,7 @@ public final class App {
 
   private void shutdown() {
     closeGame();
+    closeKaraoke();
     closeAnnounce();
     save();
     store.setSetting("window", WindowPlace.encode(place, frame.getExtendedState()));

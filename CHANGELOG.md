@@ -2,6 +2,9 @@
 
 ## À venir
 
+- PC : menu ≡ → **Karaoké** : les paroles en grand, la ligne chantée colorée à mesure, en plein
+  écran ou en fenêtre
+- PC : Quatre pistes passe du plein écran à une fenêtre, et retour (bouton ou `F11`)
 - PC : **Quatre pistes** en plein écran, sur le second écran s'il y en a un, et jusqu'à trois
   joueurs sur un même clavier : chacun son niveau, son score et ses touches, à choisir
 - PC : menu ≡ → **Annonces en plein écran** : artiste et titre en grand au début et à la fin de
