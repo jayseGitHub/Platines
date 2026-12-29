@@ -31,6 +31,8 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - BPM, key, loudness (ITU-R BS.1770) and silence analysis; these are estimates
 - Write BPM, key and ReplayGain into MP3 and Ogg Vorbis files, only when you ask
 - Local lyrics transcription with faster-whisper: nothing is uploaded
+- Full-screen artist and title announcements at the start and end of each track, on a second
+  screen if there is one
 - Import of an existing Mixxx library, keyboard shortcuts
 
 **Linux and macOS (experimental)**
@@ -304,6 +306,20 @@ Clic droit sur un morceau de la liste : **Paroles…**.
 
 Pendant un **Refaire**, une barre montre l'avancement. Il monte par tranches d'environ 30 s de
 morceau, après quelques secondes de préparation.
+
+## Annonces en plein écran
+
+Menu ≡ → **Annonces en plein écran** : l'artiste et le titre s'affichent en grand, pendant 8 s, au
+début et à la fin de chaque morceau (sur PC seulement ; le choix est retenu).
+
+- L'annonce de début vient 2 s après l'arrivée du morceau, une fois le fondu fini ; celle de fin
+  s'efface 3 s avant le fondu (ou avant la fin du morceau sans Auto DJ). Elles ne se chevauchent
+  donc jamais.
+- Rien pendant un fondu, ni quand on entend les deux platines. Un fondu ou un morceau suivant
+  lancé à la main n'a pas d'annonce de fin.
+- L'écran n'est pris que le temps de l'annonce : le second écran s'il y en a un, sinon celui de la
+  fenêtre. Elle ne prend pas le clavier, et un clic la chasse.
+- Pas d'annonce sur l'écran où **Quatre pistes** est ouvert.
 
 ## Quatre pistes
 

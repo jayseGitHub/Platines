@@ -1,6 +1,7 @@
 package com.platines.desktop.ui;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.platines.core.Announce;
 import com.platines.core.Decoder;
 import com.platines.core.Levels;
 import com.platines.core.Mixer;
@@ -34,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -331,6 +333,13 @@ public final class App {
     play.setToolTipText(Texts.tip("game"));
     play.addActionListener(e -> openGame());
     menu.add(play);
+    JCheckBoxMenuItem announced =
+        new JCheckBoxMenuItem(
+            Texts.t("menu.announce"), "true".equals(store.setting("announce", "false")));
+    announced.setToolTipText(Texts.tip("announce"));
+    announced.addActionListener(
+        e -> store.setSetting("announce", Boolean.toString(announced.isSelected())));
+    menu.add(announced);
 
     JMenuItem keys = new JMenuItem(Texts.t("menu.shortcuts"));
     keys.setToolTipText(Texts.tip("shortcuts"));
@@ -476,8 +485,10 @@ public final class App {
 
   void tick() {
     long now = System.nanoTime();
-    session.tick((now - lastTick) / 1e9);
+    double elapsed = (now - lastTick) / 1e9;
+    session.tick(elapsed);
     lastTick = now;
+    announce(elapsed);
     left.refresh();
     right.refresh();
     mixerPanel.refresh();
@@ -502,6 +513,33 @@ public final class App {
       // Pas seulement à la fermeture : un plantage ou un Windows qui s'éteint ne préviennent pas.
       session.saveState();
     }
+  }
+
+  private Announce announcer;
+  private AnnounceWindow announceWindow;
+
+  // Le compte du temps tourne toujours ; la fenêtre n'existe que si le menu la demande.
+  private void announce(double elapsed) {
+    if (announcer == null) announcer = new Announce(mixer, session);
+    Announce.Card card = announcer.tick(elapsed);
+    // Jamais de fenêtre pour une capture ou un test : ils n'ouvrent pas le son.
+    if (!audio || !"true".equals(store.setting("announce", "false"))) {
+      closeAnnounce();
+      return;
+    }
+    if (announceWindow == null) announceWindow = new AnnounceWindow();
+    announceWindow.update(
+        card,
+        frame.getGraphicsConfiguration().getDevice(),
+        (frame.getExtendedState() & JFrame.ICONIFIED) != 0,
+        game != null && game.isVisible() && (game.getExtendedState() & JFrame.ICONIFIED) == 0
+            ? game.getGraphicsConfiguration().getDevice()
+            : null);
+  }
+
+  private void closeAnnounce() {
+    if (announceWindow != null) announceWindow.dispose();
+    announceWindow = null;
   }
 
   // La session média de Windows, seulement pour la fenêtre réellement ouverte.
@@ -686,6 +724,7 @@ public final class App {
 
   private void shutdown() {
     closeGame();
+    closeAnnounce();
     save();
     store.setSetting("window", WindowPlace.encode(place, frame.getExtendedState()));
     jobs.stop();

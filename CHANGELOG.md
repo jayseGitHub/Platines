@@ -2,6 +2,8 @@
 
 ## À venir
 
+- PC : menu ≡ → **Annonces en plein écran** : artiste et titre en grand au début et à la fin de
+  chaque morceau, jamais pendant un fondu, sur un second écran s'il y en a un
 - Linux (expérimental) : paquet autonome `./gradlew :desktop:pcTar`, données dans
   `~/.local/share/Platines`, dossier de musique du bureau, base de Mixxx trouvée. Le son n'a pas
   été essayé

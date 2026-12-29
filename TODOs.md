@@ -1,6 +1,7 @@
 # TODOs
 
 ## PC
+- [ ] Annonces en plein écran : essayer en vrai, avec un puis deux écrans (durées : 2 s, 8 s, 3 s)
 - [ ] Améliorer la tonalité (15/30 justes ou relatives face à Mixxx) : estimation de l'accordage,
       suppression des harmoniques
 - [ ] Améliorer le BPM (22/30 justes ou à l'octave)
