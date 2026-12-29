@@ -2,6 +2,8 @@
 
 ## À venir
 
+- PC : **Quatre pistes** en plein écran, sur le second écran s'il y en a un, et jusqu'à trois
+  joueurs sur un même clavier : chacun son niveau, son score et ses touches, à choisir
 - PC : menu ≡ → **Annonces en plein écran** : artiste et titre en grand au début et à la fin de
   chaque morceau, jamais pendant un fondu, sur un second écran s'il y en a un
 - Linux (expérimental) : paquet autonome `./gradlew :desktop:pcTar`, données dans

@@ -1,13 +1,11 @@
 package com.platines.desktop.ui;
 
-import com.platines.desktop.SqliteStore;
+import java.awt.GraphicsDevice;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -16,33 +14,33 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
- * La fenêtre du jeu. Sans propriétaire : les raccourcis de la fenêtre principale (D, F, J, K y
- * commandent les platines) ne s'y appliquent pas.
+ * La fenêtre du jeu, en plein écran : sur le second écran s'il y en a un. Sans propriétaire : les
+ * raccourcis de la fenêtre principale (D, F, J, K y commandent les platines) ne s'y appliquent pas.
  */
 final class GameWindow extends JFrame {
-  private final SqliteStore store;
   private final ExecutorService worker;
   final GamePanel panel;
   private final Timer timer;
   private final KeyEventDispatcher keys;
 
   /**
+   * @param home l'écran de la fenêtre principale
    * @param panel construit le contenu à partir du fil de calcul et de l'action qui ferme
    */
   GameWindow(
-      SqliteStore store,
+      GraphicsDevice home,
       ExecutorService worker,
       Function<Runnable, GamePanel> panel,
       Consumer<GameWindow> closed) {
     super(Texts.t("game.title"));
     setIconImages(AppIcon.all());
-    this.store = store;
     this.worker = worker;
     this.panel = panel.apply(this::dispose);
     setContentPane(this.panel);
     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-    setMinimumSize(new java.awt.Dimension(780, 560));
-    place();
+    setUndecorated(true);
+    GraphicsDevice other = AnnounceWindow.other(home);
+    setBounds((other != null ? other : home).getDefaultConfiguration().getBounds());
     timer =
         new Timer(
             20,
@@ -94,23 +92,7 @@ final class GameWindow extends JFrame {
       panel.endRun();
       KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keys);
       worker.shutdownNow();
-      store.setSetting("gameWindow", WindowPlace.encode(getBounds(), getExtendedState()));
     }
     super.dispose();
-  }
-
-  private void place() {
-    List<Rectangle> screens =
-        java.util.Arrays.stream(
-                java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
-            .map(d -> d.getDefaultConfiguration().getBounds())
-            .toList();
-    String saved = store.setting("gameWindow", "");
-    Rectangle before = WindowPlace.bounds(saved, screens);
-    if (before == null) {
-      setSize(900, 760);
-      setLocationRelativeTo(null);
-    } else setBounds(before);
-    if (WindowPlace.maximized(saved)) setExtendedState(MAXIMIZED_BOTH);
   }
 }

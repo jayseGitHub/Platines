@@ -1,6 +1,8 @@
 # TODOs
 
 ## PC
+- [ ] Quatre pistes à plusieurs : essayer sur un vrai clavier (touches perdues à deux et trois),
+      en plein écran avec un puis deux écrans
 - [ ] Annonces en plein écran : essayer en vrai, avec un puis deux écrans (durées : 2 s, 8 s, 3 s)
 - [ ] Améliorer la tonalité (15/30 justes ou relatives face à Mixxx) : estimation de l'accordage,
       suppression des harmoniques

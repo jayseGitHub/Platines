@@ -1,5 +1,6 @@
 package com.platines.desktop.ui;
 
+import com.platines.core.Announce;
 import com.platines.core.Track;
 import com.platines.core.game.Flames;
 import com.platines.core.game.Game;
@@ -16,26 +17,40 @@ import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Random;
 import javax.swing.JComponent;
 
-/** Dessine le jeu : un fond qui suit la musique, les quatre pistes, les notes et les paroles. */
+/**
+ * Dessine le jeu : un fond qui suit la musique, les paroles, et par joueur une colonne avec ses
+ * quatre pistes et ses notes. La première scène donne ce qui est commun.
+ */
 final class GameView extends JComponent {
   private static final Color[] COLORS = {
     new Color(0x5ce1e6), new Color(0xb388ff), new Color(0xff6fae), new Color(0xffc857)
   };
-  private static final String[] LABELS = {"D", "F", "J", "K"};
+  private static final String[] SOLO = {"D", "F", "J", "K"};
   private static final Color TEXT = new Color(0xe8eaf6), GOLD = new Color(0xffd54a);
 
+  // La scène du premier joueur : morceau, temps, paroles, fond.
   private final Scene scene;
+  private List<Scene> players;
+  private List<String[]> labels = List.of(SOLO, SOLO, SOLO);
   // Étoiles : angle, profondeur de départ, vitesse.
   private final float[][] stars = new float[140][3];
   private BufferedImage sky;
-  private final Flames flames = new Flames();
-  private final Glow glow = new Glow();
+  private final Flames[] flames = {new Flames(), new Flames(), new Flames()};
+  private final Glow[] glows = {new Glow(), new Glow(), new Glow()};
+  // La taille des textes suit la hauteur : en plein écran, on les lit de plus loin.
+  private double unit = 1;
+  private Announce.Card card;
+
+  /** Ce que la fenêtre demande de taper pendant le choix des touches, ou vide. */
+  String prompt = "";
 
   GameView(Scene scene) {
     this.scene = scene;
+    this.players = List.of(scene);
     Random random = new Random(7);
     for (float[] star : stars) {
       star[0] = (float) (random.nextDouble() * Math.PI * 2);
@@ -44,6 +59,18 @@ final class GameView extends JComponent {
     }
     setOpaque(true);
     setLayout(null);
+  }
+
+  /** Les scènes des joueurs, de gauche à droite, et le nom des touches de chacun. */
+  void setPlayers(List<Scene> players, List<String[]> labels) {
+    if (players.size() != this.players.size()) for (Flames f : flames) f.clear();
+    this.players = List.copyOf(players);
+    this.labels = List.copyOf(labels);
+  }
+
+  /** Le morceau à annoncer en grand à la place de son petit titre, ou null. */
+  void announce(Announce.Card card) {
+    this.card = card;
   }
 
   /** Le seul enfant possible, un bouton proposé par moments, se pose en haut à droite. */
@@ -64,13 +91,29 @@ final class GameView extends JComponent {
     int w = getWidth(), h = getHeight();
     boolean words = scene.lyrics != null && !scene.lyrics.hidden();
     words &= scene.lyrics != null && !scene.lyrics.lines().isEmpty();
-    double horizon = h * (words ? 0.3 : 0.2), hitY = h * 0.84;
-    if (scene.backdrop) backdrop(g, w, h, horizon);
-    else {
+    unit = Math.max(1, Math.min(1.8, h / 860.0));
+    boolean solo = players.size() == 1;
+    // À plusieurs, les scores passent sous les pistes : la ligne de frappe remonte.
+    double horizon = h * (words ? 0.3 : 0.2), hitY = h * (solo ? 0.84 : 0.8);
+    if (scene.backdrop) {
+      // En grand ou à plusieurs, les anneaux et les vagues lissés coûtent un quart du dessin.
+      Graphics2D far = (Graphics2D) g.create();
+      if (!solo || unit > 1)
+        far.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+      backdrop(far, w, h, horizon);
+      far.dispose();
+    } else {
       g.setColor(new Color(0x0b0d17));
       g.fillRect(0, 0, w, h);
     }
-    highway(g, w, horizon, hitY);
+    for (int p = 0; p < players.size(); p++) {
+      int left = p * w / players.size(), wide = (p + 1) * w / players.size() - left;
+      Graphics2D column = (Graphics2D) g.create(left, 0, wide, h);
+      highway(column, p, wide, horizon, hitY);
+      if (!solo) score(column, p, wide, h);
+      banner(column, players.get(p), wide, h);
+      column.dispose();
+    }
     head(g, w, h, words);
     message(g, w, h);
     g.dispose();
@@ -162,22 +205,24 @@ final class GameView extends JComponent {
   }
 
   /** Les pistes en perspective : z vaut 0 sur la ligne de frappe, 1 à l'apparition. */
-  private void highway(Graphics2D g, int w, double horizon, double hitY) {
-    double lane = Math.min(150, w / 5.2);
-    Perspective p = new Perspective(w / 2.0, horizon, hitY, lane);
+  private void highway(Graphics2D g, int p, int w, double horizon, double hitY) {
+    Scene scene = players.get(p);
+    double lane = Math.min(150 * unit, w / 5.2);
+    Perspective road0 = new Perspective(w / 2.0, horizon, hitY, lane);
     Path2D road = new Path2D.Double();
-    road.moveTo(p.x(0, 1), p.y(1));
-    road.lineTo(p.x(4, 1), p.y(1));
-    road.lineTo(p.x(4, -0.12), p.y(-0.12));
-    road.lineTo(p.x(0, -0.12), p.y(-0.12));
+    road.moveTo(road0.x(0, 1), road0.y(1));
+    road.lineTo(road0.x(4, 1), road0.y(1));
+    road.lineTo(road0.x(4, -0.12), road0.y(-0.12));
+    road.lineTo(road0.x(0, -0.12), road0.y(-0.12));
     road.closePath();
     g.setColor(new Color(8, 10, 24, 184));
     g.fill(road);
     g.setStroke(new BasicStroke(1));
     g.setColor(new Color(160, 170, 230, 76));
-    for (int i = 0; i <= 4; i++) line(g, p.x(i, 1), p.y(1), p.x(i, -0.12), p.y(-0.12));
-    flames.step(scene, p, (float) (lane / 96));
-    glow.paint(g, flames, w, getHeight());
+    for (int i = 0; i <= 4; i++)
+      line(g, road0.x(i, 1), road0.y(1), road0.x(i, -0.12), road0.y(-0.12));
+    flames[p].step(scene, road0, (float) (lane / 96));
+    glows[p].paint(g, flames[p], w, getHeight());
 
     double travel = scene.level.travel();
     if (scene.map != null && scene.game != null) {
@@ -186,13 +231,13 @@ final class GameView extends JComponent {
       for (int i = Math.max(0, scene.map.beatAt(scene.time)); i < beats.length; i++) {
         double z = (beats[i] - scene.time) / travel;
         if (z > 1) break;
-        if (z >= -0.1) line(g, p.x(0, z), p.y(z), p.x(4, z), p.y(z));
+        if (z >= -0.1) line(g, road0.x(0, z), road0.y(z), road0.x(4, z), road0.y(z));
       }
     }
 
     g.setFont(getFont().deriveFont(Font.BOLD, (float) (lane * 0.16)));
     for (int i = 0; i < 4; i++) {
-      double cx = p.x(i + 0.5, 0);
+      double cx = road0.x(i + 0.5, 0);
       g.setColor(alpha(COLORS[i], scene.held[i] ? 0.35 : 0.1));
       Ellipse2D pad = oval(cx, hitY, lane * 0.4, lane * 0.17);
       g.fill(pad);
@@ -206,12 +251,12 @@ final class GameView extends JComponent {
         g.draw(oval(cx, hitY, lane * (0.8 - 0.4 * flash), lane * (0.34 - 0.17 * flash)));
       }
       g.setColor(TEXT);
-      centred(g, LABELS[i], cx, hitY + lane * 0.42, lane);
+      centred(g, labels.get(p)[i], cx, hitY + lane * 0.42, lane);
     }
 
     Game game = scene.game;
     if (game != null) {
-      tails(g, game, p, travel);
+      tails(g, scene, road0, travel);
       var notes = game.notes();
       int end = game.next();
       while (end < notes.size() && notes.get(end).time() <= scene.time + travel) end++;
@@ -225,7 +270,7 @@ final class GameView extends JComponent {
         // La tête d'une note tenue reste sur la ligne.
         double z = kept ? 0 : (n.time() - scene.time) / travel;
         if (z < -0.12 || z > 1) continue;
-        double s = p.scale(z), cx = p.x(n.lane() + 0.5, z), cy = p.y(z);
+        double s = road0.scale(z), cx = road0.x(n.lane() + 0.5, z), cy = road0.y(z);
         double a = verdict == Game.Verdict.MISS ? 0.3 : Math.min(1, (1 - z) * 5);
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) clamp(a)));
         g.setColor(COLORS[n.lane()]);
@@ -236,14 +281,15 @@ final class GameView extends JComponent {
       }
     }
     if (!scene.verdict.isEmpty() && scene.now - scene.verdictAt < 400e6) {
-      g.setFont(getFont().deriveFont(Font.BOLD, 22f));
+      g.setFont(font(Font.BOLD, 22));
       g.setColor(TEXT);
       centred(g, scene.verdict, w / 2.0, hitY - lane * 0.55, w);
     }
   }
 
   /** Les traînes des notes à maintenir. */
-  private void tails(Graphics2D g, Game game, Perspective p, double travel) {
+  private void tails(Graphics2D g, Scene scene, Perspective p, double travel) {
+    Game game = scene.game;
     var notes = game.notes();
     for (int i = Math.max(0, game.next() - 24); i < notes.size(); i++) {
       SongMap.Note n = notes.get(i);
@@ -275,46 +321,98 @@ final class GameView extends JComponent {
     }
   }
 
-  /** Avancement, points, titre et paroles. */
+  private Font font(int style, double size) {
+    return getFont().deriveFont(style, (float) (size * unit));
+  }
+
+  /** Avancement, titre et paroles ; seul, les points en haut à gauche. */
   private void head(Graphics2D g, int w, int h, boolean words) {
     Track t = scene.track;
     if (t == null) return;
+    int bar = (int) Math.round(4 * unit);
     g.setColor(new Color(255, 255, 255, 38));
-    g.fillRect(0, 0, w, 4);
+    g.fillRect(0, 0, w, bar);
     if (t.duration() > 0) {
       g.setColor(COLORS[0]);
-      g.fillRect(0, 0, (int) (w * clamp(scene.time / t.duration())), 4);
+      g.fillRect(0, 0, (int) (w * clamp(scene.time / t.duration())), bar);
     }
-    g.setFont(getFont().deriveFont(Font.BOLD, 26f));
-    g.setColor(TEXT);
-    g.drawString(String.valueOf(scene.score.points()), 20, 42);
-    g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
-    String combo = Texts.t("game.combo", scene.score.combo(), scene.score.multiplier());
-    if (scene.auto) combo += " · " + Texts.t("game.auto");
-    int heat = Scene.heat(scene.score.combo());
-    if (heat > 0) g.setColor(new Color(0xffa033));
-    g.drawString(combo, 20, 64);
-    if (scene.record > 0) {
-      boolean beaten = !scene.auto && scene.score.points() > scene.record;
-      g.setColor(beaten ? GOLD : new Color(0x9fa5c9));
-      g.drawString(
-          beaten ? Texts.t("game.newRecord") : Texts.t("game.record", scene.record), 20, 86);
+    boolean solo = players.size() == 1;
+    if (solo) {
+      int x = (int) (20 * unit);
+      g.setFont(font(Font.BOLD, 26));
+      g.setColor(TEXT);
+      g.drawString(String.valueOf(scene.score.points()), x, (int) (42 * unit));
+      g.setFont(font(Font.PLAIN, 14));
+      g.setColor(Scene.heat(scene.score.combo()) > 0 ? new Color(0xffa033) : TEXT);
+      g.drawString(combo(scene), x, (int) (64 * unit));
+      if (scene.record > 0) {
+        g.setColor(beaten(scene) ? GOLD : new Color(0x9fa5c9));
+        g.drawString(record(scene), x, (int) (86 * unit));
+      }
     }
-    if (!scene.banner.isEmpty() && scene.now - scene.bannerAt < 4e9) {
-      g.setFont(getFont().deriveFont(Font.BOLD, 20f));
-      shadowed(g, scene.banner, w / 2.0, h * 0.66, w - 40, GOLD);
-    }
-    g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
     String name = t.artist().isEmpty() ? t.title() : t.artist() + " — " + t.title();
-    shadowed(g, name, w / 2.0, 90, w - 40, new Color(0xc5cae9));
+    // Au plus bas que prennent le titre ou l'annonce : les paroles viennent dessous.
+    double taken;
+    if (card != null && card.track().id() == t.id()) {
+      // Seul, on laisse la place des points à gauche.
+      double room = solo ? w - 420 * unit : w - 40;
+      Graphics2D big = (Graphics2D) g.create();
+      big.setComposite(
+          AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) clamp(card.alpha())));
+      big.setFont(font(Font.BOLD, 28));
+      shadowed(big, t.artist(), w / 2.0, 48 * unit, room, new Color(0xc5cae9));
+      big.setFont(font(Font.BOLD, 46));
+      shadowed(big, t.title(), w / 2.0, 100 * unit, room, Color.WHITE);
+      big.dispose();
+      taken = 122 * unit; // un peu d'air avant les paroles
+    } else {
+      taken = (solo ? 90 : 34) * unit;
+      g.setFont(font(Font.PLAIN, solo ? 14 : 16));
+      shadowed(g, name, w / 2.0, taken, w - 40, new Color(0xc5cae9));
+    }
     if (!words) return;
     String[] sung = scene.lyrics.sung(scene.time);
-    g.setFont(getFont().deriveFont(Font.BOLD, 30f));
+    g.setFont(font(Font.BOLD, 30));
     // Dans une fenêtre basse, les paroles restent sous le titre.
-    double line = Math.max(h * 0.17 + 14, 128);
+    double line = Math.max(h * 0.17 + 14, taken + 38 * unit);
     shadowed(g, sung[0], w / 2.0, line, w - 40, Color.WHITE);
-    g.setFont(getFont().deriveFont(Font.PLAIN, 17f));
-    shadowed(g, sung[1], w / 2.0, line + 32, w - 40, new Color(0x9fa5c9));
+    g.setFont(font(Font.PLAIN, 17));
+    shadowed(g, sung[1], w / 2.0, line + 32 * unit, w - 40, new Color(0x9fa5c9));
+  }
+
+  /** À plusieurs : nom et points de chacun, sous ses pistes. */
+  private void score(Graphics2D g, int p, int w, int h) {
+    Scene own = players.get(p);
+    if (own.track == null) return;
+    g.setFont(font(Font.BOLD, 24));
+    String points = Texts.t("game.player", p + 1) + " · " + own.score.points();
+    shadowed(g, points, w / 2.0, h - 32 * unit, w - 16, TEXT);
+    g.setFont(font(Font.PLAIN, 14));
+    String line = combo(own);
+    if (own.record > 0) line += " · " + record(own);
+    Color color = new Color(0x9fa5c9);
+    if (Scene.heat(own.score.combo()) > 0) color = new Color(0xffa033);
+    if (beaten(own)) color = GOLD;
+    shadowed(g, line, w / 2.0, h - 11 * unit, w - 16, color);
+  }
+
+  private void banner(Graphics2D g, Scene own, int w, int h) {
+    if (own.banner.isEmpty() || own.now - own.bannerAt >= 4e9) return;
+    g.setFont(font(Font.BOLD, 20));
+    shadowed(g, own.banner, w / 2.0, h * 0.66, w - 24, GOLD);
+  }
+
+  private static String combo(Scene own) {
+    String combo = Texts.t("game.combo", own.score.combo(), own.score.multiplier());
+    return own.auto ? combo + " · " + Texts.t("game.auto") : combo;
+  }
+
+  private static boolean beaten(Scene own) {
+    return own.record > 0 && !own.auto && own.score.points() > own.record;
+  }
+
+  private static String record(Scene own) {
+    return beaten(own) ? Texts.t("game.newRecord") : Texts.t("game.record", own.record);
   }
 
   private void message(Graphics2D g, int w, int h) {
@@ -323,9 +421,9 @@ final class GameView extends JComponent {
     else if (scene.map == null) key = "game.loading";
     else if (scene.game != null && scene.game.notes().isEmpty()) key = "game.none";
     else if (!scene.playing) key = "game.paused";
-    if (key == null) return;
-    g.setFont(getFont().deriveFont(Font.BOLD, 24f));
-    shadowed(g, Texts.t(key), w / 2.0, h * 0.58, w - 40, TEXT);
+    g.setFont(font(Font.BOLD, 24));
+    if (!prompt.isEmpty()) shadowed(g, prompt, w / 2.0, h * 0.5, w - 40, GOLD);
+    if (key != null) shadowed(g, Texts.t(key), w / 2.0, h * 0.58, w - 40, TEXT);
   }
 
   private static void shadowed(
@@ -351,7 +449,7 @@ final class GameView extends JComponent {
   }
 
   int flameCount() {
-    return flames.count();
+    return flames[0].count();
   }
 
   private record Perspective(double cx, double horizon, double hitY, double lane)

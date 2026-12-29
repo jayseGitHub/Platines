@@ -67,6 +67,11 @@ public final class Flames {
     }
   }
 
+  /** Éteint tout : les braises gardent leur place à l'écran, qui vient de changer. */
+  public void clear() {
+    count = 0;
+  }
+
   public int count() {
     return count;
   }

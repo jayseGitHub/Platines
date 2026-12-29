@@ -22,7 +22,8 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - Two decks with scrolling waveforms, crossfader, Auto DJ and on-demand fade
 - A queue per side, library search and shuffle, split the list between the two decks
 - Listening history, thumbs up and down
-- "Four lanes", a rhythm game that follows the track being played
+- "Four lanes", a rhythm game that follows the track being played (on PC: full screen, up to
+  three players on one keyboard)
 - Headset and media buttons: play, pause, next track
 
 **On PC only** (written and used on Windows)
@@ -319,16 +320,25 @@ début et à la fin de chaque morceau (sur PC seulement ; le choix est retenu).
   lancé à la main n'a pas d'annonce de fin.
 - L'écran n'est pris que le temps de l'annonce : le second écran s'il y en a un, sinon celui de la
   fenêtre. Elle ne prend pas le clavier, et un clic la chasse.
-- Pas d'annonce sur l'écran où **Quatre pistes** est ouvert.
+- Sur l'écran de **Quatre pistes**, c'est le jeu qui montre l'annonce.
 
 ## Quatre pistes
 
-Menu ≡ → **Quatre pistes…** ouvre un jeu de rythme dans sa propre fenêtre (à poser sur un second
-écran, par exemple). Il ne joue aucun son : il suit la platine qu'on entend et passe à l'autre
-quand Auto DJ enchaîne. Les paroles s'affichent quand le morceau en a.
+Menu ≡ → **Quatre pistes…** ouvre un jeu de rythme en plein écran, sur le second écran s'il y en a
+un. Il ne joue aucun son : il suit la platine qu'on entend et passe à l'autre quand Auto DJ
+enchaîne. Les paroles s'affichent quand le morceau en a. Sur PC :
 
 - `D` `F` `J` `K` : les quatre pistes, du grave à l'aigu. `Espace` : lecture ou pause de la platine
-  suivie. `Échap` : fermer. Ces touches agissent quand la fenêtre du jeu est devant.
+  suivie. `Échap` : fermer. Ces touches agissent quand le jeu est devant.
+- **Joueurs** (1 à 3) : chacun sa colonne, son niveau, son score et ses flammes. Sur un clavier
+  français : `Q` `S` `D` `F`, puis `J` `K` `L` `M`, puis les flèches ; ailleurs `A` `S` `D` `F`,
+  puis `H` `J` `K` `L`. Le record reste un par morceau et par niveau.
+- **Touches…** : on tape ses touches l'une après l'autre (`Échap` annule).
+- Beaucoup de claviers ne lisent que quelques touches à la fois. Pour le savoir, les enfoncer
+  ensemble : chaque cible reçue s'allume, même en pause. Un second clavier USB aide, avec d'autres
+  touches que le premier.
+- Si les **Annonces en plein écran** sont cochées, l'artiste et le titre s'affichent en grand dans
+  le jeu.
 - **Niveau** : Facile, Moyen, Difficile (accords de deux notes).
 - **Notes à maintenir** : une note avec une traîne se garde enfoncée jusqu'au bout ; elle rapporte
   100 points par seconde tenue.

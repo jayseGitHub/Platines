@@ -273,11 +273,12 @@ public class GamePanelTest {
           assertNull(
               window.getOwner(),
               "Sans propriétaire : D, F, J et K n'atteignent pas la fenêtre principale");
-          // Hors écran, à la taille la plus étroite permise : toute la barre doit tenir.
-          window.setSize(window.getMinimumSize());
+          // Hors écran, sur le plus petit écran courant : toute la barre doit tenir.
+          window.setSize(1366, 768);
           window.addNotify();
           window.validate();
           var content = (java.awt.Container) window.getContentPane();
+          assertTrue(window.isUndecorated(), "Plein écran, sans cadre");
           java.awt.Component reset = find(content, "reset");
           java.awt.Point right =
               javax.swing.SwingUtilities.convertPoint(reset, reset.getWidth(), 0, content);
@@ -321,6 +322,200 @@ public class GamePanelTest {
           assertTrue(app[0].game == second[0], "La nouvelle fenêtre est oubliée");
           second[0].dispose();
         });
+  }
+
+  /** Des touches fixées : celles par défaut dépendent du clavier de la machine. */
+  @SuppressWarnings("unchecked")
+  private void threePlayers() {
+    store.setSetting(
+        "gameKeys.1", keys(KeyEvent.VK_Q, KeyEvent.VK_S, KeyEvent.VK_D, KeyEvent.VK_F));
+    store.setSetting(
+        "gameKeys.2", keys(KeyEvent.VK_J, KeyEvent.VK_K, KeyEvent.VK_L, KeyEvent.VK_M));
+    store.setSetting(
+        "gameKeys.3", keys(KeyEvent.VK_LEFT, KeyEvent.VK_DOWN, KeyEvent.VK_UP, KeyEvent.VK_RIGHT));
+    ((javax.swing.JComboBox<String>) find(panel, "players")).setSelectedIndex(2);
+  }
+
+  private static String keys(int... codes) {
+    return java.util.Arrays.stream(codes)
+        .mapToObj(Integer::toString)
+        .collect(java.util.stream.Collectors.joining(","));
+  }
+
+  @Test
+  public void threePlayersShareTheKeyboard() throws Exception {
+    edt(
+        () -> {
+          session.load(Side.LEFT, tracks.get(0));
+          mixer.seek(mixer.deck(Side.LEFT), 9.99);
+          threePlayers();
+          assertEquals("3", store.setting("gamePlayers", ""));
+          panel.tick();
+          mixer.setPlaying(mixer.deck(Side.LEFT), true);
+          panel.tick();
+          // La note de 10,0 s est sur la première piste : J est celle du deuxième joueur.
+          tap(KeyEvent.VK_J);
+          assertEquals(0, panel.sceneOf(0).score.points());
+          assertEquals(100, panel.sceneOf(1).score.points());
+          assertEquals(0, panel.sceneOf(2).score.points());
+          tap(KeyEvent.VK_LEFT);
+          assertEquals(100, panel.sceneOf(2).score.points());
+          // Trois joueurs tiennent chacun une touche.
+          key(KeyEvent.KEY_PRESSED, KeyEvent.VK_Q);
+          key(KeyEvent.KEY_PRESSED, KeyEvent.VK_K);
+          key(KeyEvent.KEY_PRESSED, KeyEvent.VK_UP);
+          assertTrue(panel.sceneOf(0).held[0]);
+          assertTrue(panel.sceneOf(1).held[1]);
+          assertTrue(panel.sceneOf(2).held[2]);
+          panel.release();
+          assertFalse(panel.sceneOf(1).held[1]);
+        });
+  }
+
+  @Test
+  public void aReleaseCountsEvenWithControlDown() throws Exception {
+    edt(
+        () -> {
+          panel.tick();
+          key(KeyEvent.KEY_PRESSED, KeyEvent.VK_D);
+          assertTrue(panel.scene.held[0]);
+          panel.key(
+              new KeyEvent(
+                  panel,
+                  KeyEvent.KEY_RELEASED,
+                  System.currentTimeMillis(),
+                  java.awt.event.InputEvent.CTRL_DOWN_MASK,
+                  KeyEvent.VK_D,
+                  KeyEvent.CHAR_UNDEFINED),
+              0);
+          assertFalse(panel.scene.held[0]);
+        });
+  }
+
+  @Test
+  public void keysAreChosenByTypingThem() throws Exception {
+    edt(
+        () -> {
+          panel.tick();
+          var choose = (javax.swing.JButton) find(panel, "keys");
+          choose.doClick();
+          panel.tick();
+          assertFalse(panel.view.prompt.isEmpty());
+          // Espace et une touche déjà prise sont refusées.
+          tap(KeyEvent.VK_A);
+          tap(KeyEvent.VK_SPACE);
+          tap(KeyEvent.VK_A);
+          tap(KeyEvent.VK_Z);
+          tap(KeyEvent.VK_E);
+          tap(KeyEvent.VK_R);
+          panel.tick();
+          assertTrue(panel.view.prompt.isEmpty());
+          assertTrue(toggled.isEmpty());
+          assertEquals(
+              keys(KeyEvent.VK_A, KeyEvent.VK_Z, KeyEvent.VK_E, KeyEvent.VK_R),
+              store.setting("gameKeys.solo", ""));
+          key(KeyEvent.KEY_PRESSED, KeyEvent.VK_Z);
+          assertTrue(panel.scene.held[1]);
+          key(KeyEvent.KEY_RELEASED, KeyEvent.VK_Z);
+          // Échap renonce au choix sans fermer le jeu.
+          choose.doClick();
+          tap(KeyEvent.VK_ESCAPE);
+          assertFalse(closed);
+          assertEquals("←", GamePanel.label(KeyEvent.VK_LEFT));
+          assertEquals("4", GamePanel.label(KeyEvent.VK_NUMPAD4));
+        });
+  }
+
+  /** La ligne du haut, à trois joueurs, tient sur un écran de 1280 points dans les 24 langues. */
+  @Test
+  public void theBarFitsInEveryLanguage() throws Exception {
+    store.setSetting("gamePlayers", "3");
+    edt(
+        () -> {
+          try {
+            for (String code : Texts.LANGUAGES) {
+              Texts.use(code);
+              GamePanel other =
+                  new GamePanel(
+                      mixer,
+                      session,
+                      store,
+                      t -> map(),
+                      Runnable::run,
+                      Runnable::run,
+                      side -> 0,
+                      toggled::add,
+                      () -> {});
+              int wide = find(other, "close").getParent().getPreferredSize().width;
+              assertTrue(wide <= 1280, code + " : " + wide);
+            }
+          } finally {
+            Texts.use("fr");
+          }
+        });
+  }
+
+  /** Trois joueurs en 1920×1080 : le dessin doit rester court, Auto DJ tourne sur le même fil. */
+  @Test
+  public void paintsThreePlayers() throws Exception {
+    edt(
+        () -> {
+          session.load(Side.LEFT, tracks.get(0));
+          mixer.seek(mixer.deck(Side.LEFT), 9.99);
+          threePlayers();
+          panel.tick();
+          mixer.setPlaying(mixer.deck(Side.LEFT), true);
+          panel.tick();
+          for (int p = 0; p < 3; p++) {
+            panel.sceneOf(p).auto = true;
+            for (int i = 1; i <= 35; i++) panel.sceneOf(p).game.advance(10.2 + i * 0.5, 0, true);
+            panel.sceneOf(p).time = 10.2 + 35 * 0.5;
+            panel.sceneOf(p).game.jump(panel.sceneOf(p).time);
+            panel.sceneOf(p).playing = true;
+          }
+          panel.view.setSize(1920, 1080);
+          BufferedImage image = new BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB);
+          double each = 0;
+          for (int round = 0; round < 3; round++) {
+            long start = System.nanoTime();
+            for (int i = 0; i < 30; i++) {
+              for (int p = 0; p < 3; p++) panel.sceneOf(p).now += 20_000_000;
+              Graphics2D g = image.createGraphics();
+              panel.view.paint(g);
+              g.dispose();
+            }
+            each = (System.nanoTime() - start) / 1e6 / 30;
+          }
+          System.out.printf("Dessin à trois en 1920x1080 : %.1f ms%n", each);
+          shot(image, "trois-joueurs.png");
+          panel.announce(new com.platines.core.Announce.Card(panel.scene.track, 1));
+          panel.view.setSize(1366, 710);
+          BufferedImage small = new BufferedImage(1366, 710, BufferedImage.TYPE_INT_RGB);
+          panel.sceneOf(0).playing = false;
+          Graphics2D g = small.createGraphics();
+          panel.view.paint(g);
+          g.dispose();
+          shot(small, "trois-joueurs-annonce.png");
+          ((javax.swing.JComboBox<?>) find(panel, "players")).setSelectedIndex(0);
+          panel.tick();
+          panel.announce(new com.platines.core.Announce.Card(panel.scene.track, 1));
+          panel.scene.playing = true;
+          panel.scene.time = 10;
+          g = small.createGraphics();
+          panel.view.paint(g);
+          g.dispose();
+          shot(small, "un-joueur-annonce.png");
+        });
+  }
+
+  private static void shot(BufferedImage image, String name) {
+    String folder = System.getProperty("platines.shots");
+    if (folder == null) return;
+    try {
+      ImageIO.write(image, "png", new File(folder, name));
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
   }
 
   private static java.awt.Component find(java.awt.Container root, String name) {

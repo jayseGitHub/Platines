@@ -1,11 +1,13 @@
 package com.platines.core.game;
 
 import com.platines.core.Deck;
+import com.platines.core.Lyrics;
 import com.platines.core.Mixer;
 import com.platines.core.Session;
 import com.platines.core.Side;
 import com.platines.core.Store;
 import com.platines.core.Track;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +19,9 @@ import java.util.function.ToDoubleFunction;
 /**
  * « Quatre pistes » sans écran : suit la platine qu'on entend, prépare les notes, juge les frappes
  * et garde les records. Il ne joue aucun son. Toutes les méthodes sont appelées depuis le même fil.
+ *
+ * <p>Jusqu'à {@link #PLAYERS_MAX} joueurs jouent le même morceau, chacun avec sa {@link Scene} (son
+ * niveau, son score, ses touches enfoncées). Les méthodes sans numéro de joueur visent le premier.
  */
 public final class FourLanes {
   /** Trouve les notes d'un morceau ; long, appelé hors de l'interface. */
@@ -52,6 +57,8 @@ public final class FourLanes {
   /** Le plus grand réglage de latence, dans un sens ou dans l'autre, en millisecondes. */
   public static final int DELAY_MAX = 250;
 
+  public static final int PLAYERS_MAX = 3;
+
   private static final int KEPT = 6;
   // Après un saut pendant la lecture, les notes déjà trop proches ne sont pas proposées.
   private static final double LEAD = 0.6;
@@ -75,17 +82,22 @@ public final class FourLanes {
       };
   private final Set<Long> pending = new HashSet<>();
   private final GameClock clock = new GameClock();
-  private final Score score = new Score();
-  private final Scene scene = new Scene();
+  private final List<Player> players = new ArrayList<>();
   private Side followed;
-  // La manche en cours : un morceau à un niveau. -1 : aucune.
-  private long runTrack = -1;
-  private SongMap.Difficulty runLevel;
   private String runName = "";
-  // Le jeu a frappé à la place de la personne : la manche ne compte pas.
-  private boolean assisted;
   private boolean auto, backdrop, offered;
   private int delay;
+
+  /** Ce qui est propre à un joueur ; ce qui est commun est recopié dans sa scène à chaque image. */
+  private static final class Player {
+    final Score score = new Score();
+    final Scene scene = new Scene();
+    // La manche en cours : un morceau à un niveau. -1 : aucune.
+    long runTrack = -1;
+    SongMap.Difficulty runLevel;
+    // Le jeu a frappé à la place de la personne : la manche ne compte pas.
+    boolean assisted;
+  }
 
   public FourLanes(
       Mixer mixer,
@@ -104,10 +116,9 @@ public final class FourLanes {
     this.ui = ui;
     this.latency = latency;
     this.words = words;
-    scene.score = score;
-    scene.level = SongMap.Difficulty.values()[Math.max(0, Math.min(2, number("gameLevel", 1)))];
     backdrop = !store.setting("gameBackdrop", "true").equals("false");
     delay = Math.max(-DELAY_MAX, Math.min(DELAY_MAX, number("gameLatency", 0)));
+    setPlayers(1);
   }
 
   private int number(String key, int fallback) {
@@ -118,14 +129,49 @@ public final class FourLanes {
     }
   }
 
+  /** La scène du premier joueur. */
   public Scene scene() {
-    return scene;
+    return scene(0);
+  }
+
+  public Scene scene(int player) {
+    return players.get(player).scene;
+  }
+
+  public int players() {
+    return players.size();
+  }
+
+  /** De 1 à {@link #PLAYERS_MAX}. Un joueur arrivé en cours de morceau joue à partir de là. */
+  public void setPlayers(int count) {
+    int wanted = Math.max(1, Math.min(PLAYERS_MAX, count));
+    while (players.size() > wanted) {
+      endRun(players.get(players.size() - 1));
+      players.remove(players.size() - 1);
+    }
+    while (players.size() < wanted) {
+      Player p = new Player();
+      p.scene.score = p.score;
+      int level = number(levelKey(players.size()), 1);
+      p.scene.level = SongMap.Difficulty.values()[Math.max(0, Math.min(2, level))];
+      if (!players.isEmpty()) p.scene.lyrics = scene().lyrics;
+      players.add(p);
+    }
+  }
+
+  // Le premier joueur garde le réglage d'avant.
+  private static String levelKey(int player) {
+    return player == 0 ? "gameLevel" : "gameLevel" + (player + 1);
   }
 
   public void setLevel(SongMap.Difficulty level) {
-    store.setSetting("gameLevel", String.valueOf(level.ordinal()));
-    scene.level = level;
-    scene.game = null;
+    setLevel(0, level);
+  }
+
+  public void setLevel(int player, SongMap.Difficulty level) {
+    store.setSetting(levelKey(player), String.valueOf(level.ordinal()));
+    scene(player).level = level;
+    scene(player).game = null;
   }
 
   public boolean auto() {
@@ -163,13 +209,13 @@ public final class FourLanes {
   }
 
   public int suggestedDelay() {
-    int wanted = delay + (int) Math.round(score.drift() * 200) * 5;
+    int wanted = delay + (int) Math.round(players.get(0).score.drift() * 200) * 5;
     return Math.max(-DELAY_MAX, Math.min(DELAY_MAX, wanted));
   }
 
   public void takeSuggestion() {
     setDelay(suggestedDelay());
-    score.forgetDrift();
+    players.get(0).score.forgetDrift();
     offered = false;
   }
 
@@ -189,89 +235,126 @@ public final class FourLanes {
       List<Track> queue = session.queue(s);
       if (!queue.isEmpty()) request(queue.get(0));
     }
-    if (!same(t, scene.track)) {
+    // La scène du premier joueur sert de mémoire à ce qui est commun.
+    Scene first = scene();
+    if (!same(t, first.track)) {
       endRun();
-      score.restart();
-      scene.record = 0;
-      scene.track = t;
-      scene.game = null;
-      scene.lyrics = t == null ? null : store.lyrics(t.id());
-      scene.verdict = "";
+      Lyrics lyrics = t == null ? null : store.lyrics(t.id());
+      for (Player p : players) {
+        p.score.restart();
+        p.scene.record = 0;
+        p.scene.track = t;
+        p.scene.game = null;
+        p.scene.lyrics = lyrics;
+        p.scene.verdict = "";
+      }
       clock.restart();
     }
-    scene.now = now;
-    scene.auto = auto;
-    scene.backdrop = backdrop;
-    scene.map = t == null ? null : known.get(t.id());
-    if (t == null) {
-      scene.game = null;
-      scene.playing = false;
-      scene.time = 0;
-    } else {
+    SongMap map = t == null ? null : known.get(t.id());
+    boolean playing = false, jumped = false;
+    double time = 0;
+    if (t != null) {
       Deck deck = mixer.deck(side);
-      if (scene.playing && !deck.playing()) persist();
-      scene.playing = deck.playing();
-      double before = scene.time;
-      boolean jumped =
-          clock.update(deck.position() - latency.applyAsDouble(side), scene.playing, now);
-      scene.time = clock.time();
+      if (first.playing && !deck.playing()) players.forEach(this::persist);
+      playing = deck.playing();
+      double before = first.time;
+      jumped = clock.update(deck.position() - latency.applyAsDouble(side), playing, now);
+      time = clock.time();
       // Revenu en arrière : sinon on engrangerait deux fois les mêmes notes.
-      if (jumped && runTrack == t.id() && scene.time < before - 0.5) {
-        endRun();
+      if (jumped && first.track != null && time < before - 0.5) {
+        for (Player p : players) {
+          if (p.runTrack != t.id()) continue;
+          endRun(p);
+          p.scene.game = null;
+        }
+      }
+    }
+    for (Player p : players) {
+      Scene scene = p.scene;
+      scene.now = now;
+      scene.auto = auto;
+      scene.backdrop = backdrop;
+      scene.track = t;
+      scene.map = map;
+      scene.playing = playing;
+      scene.time = time;
+      if (t == null) {
         scene.game = null;
+        continue;
       }
-      if (scene.map != null && (runTrack != t.id() || runLevel != scene.level)) startRun(t);
-      if (auto) assisted = true;
-      if (scene.map != null && (scene.game == null || jumped)) {
-        if (scene.game == null) scene.game = new Game(scene.map.notes(scene.level), score);
-        scene.game.jump(scene.time + (scene.playing ? LEAD : 0));
+      if (map != null && (p.runTrack != t.id() || p.runLevel != scene.level)) startRun(p, t);
+      if (auto) p.assisted = true;
+      if (map != null && (scene.game == null || jumped)) {
+        if (scene.game == null) scene.game = new Game(map.notes(scene.level), p.score);
+        scene.game.jump(time + (playing ? LEAD : 0));
       }
-      if (scene.game != null && scene.playing) advance(now);
+      if (scene.game != null && playing) advance(scene, now);
     }
     // Une fois proposé, il reste tant que l'écart n'est pas nettement revenu : pas de clignotement.
-    double off = Math.abs(score.drift());
-    offered = off > (offered ? 0.02 : 0.03) && suggestedDelay() != delay;
+    // À plusieurs, chacun a son décalage : on ne propose rien.
+    double off = Math.abs(players.get(0).score.drift());
+    offered = players.size() == 1 && off > (offered ? 0.02 : 0.03) && suggestedDelay() != delay;
   }
 
-  private void startRun(Track t) {
-    endRun();
-    score.restart();
-    runTrack = t.id();
-    runLevel = scene.level;
+  private void startRun(Player p, Track t) {
+    endRun(p);
+    p.score.restart();
+    p.runTrack = t.id();
+    p.runLevel = p.scene.level;
     runName = t.title();
-    assisted = auto;
-    scene.record = store.record(runTrack, runLevel.ordinal());
+    p.assisted = auto;
+    p.scene.record = store.record(p.runTrack, p.runLevel.ordinal());
   }
 
   /** Garde le score de la manche en cours s'il dépasse le record. */
-  private void persist() {
-    if (runTrack >= 0 && !assisted && score.points() > 0)
-      store.saveRecord(runTrack, runLevel.ordinal(), score.points(), score.best());
+  private void persist(Player p) {
+    if (p.runTrack >= 0 && !p.assisted && p.score.points() > 0)
+      store.saveRecord(p.runTrack, p.runLevel.ordinal(), p.score.points(), p.score.best());
   }
 
-  /** Termine la manche : on change de morceau, de niveau, ou on ferme. */
+  /** Termine les manches : on change de morceau, ou on ferme. */
   public void endRun() {
-    if (runTrack < 0) return;
-    persist();
-    if (score.points() > 0) {
-      boolean beaten = !assisted && scene.record > 0 && score.points() > scene.record;
-      scene.banner = words.banner(runName, score.points(), beaten);
-      scene.bannerAt = System.nanoTime();
-    }
-    runTrack = -1;
+    players.forEach(this::endRun);
   }
 
-  private void advance(long now) {
+  private void endRun(Player p) {
+    if (p.runTrack < 0) return;
+    persist(p);
+    if (p.score.points() > 0) {
+      boolean beaten =
+          !p.assisted && p.scene.record > 0 && p.score.points() > p.scene.record && leads(p);
+      p.scene.banner = words.banner(runName, p.score.points(), beaten);
+      p.scene.bannerAt = System.nanoTime();
+    }
+    p.runTrack = -1;
+  }
+
+  // Deux joueurs au même niveau : un seul record, au meilleur des deux (au premier si égalité).
+  private boolean leads(Player p) {
+    boolean earlier = true;
+    for (Player other : players) {
+      if (other == p) {
+        earlier = false;
+        continue;
+      }
+      if (other.scene.level != p.scene.level || other.assisted) continue;
+      if (other.score.points() > p.score.points()) return false;
+      if (earlier && other.score.points() == p.score.points()) return false;
+    }
+    return true;
+  }
+
+  private void advance(Scene scene, long now) {
     Game game = scene.game;
     int from = game.next();
     Game.Verdict verdict = game.advance(scene.time, late(), scene.auto);
-    if (verdict != null) say(verdict, now);
+    if (verdict != null) say(scene, verdict, now);
     for (int i = from; i < game.next(); i++)
       if (game.verdict(i) == Game.Verdict.PERFECT && scene.auto)
         scene.flashes[game.notes().get(i).lane()] = now;
   }
 
-  private void say(Game.Verdict verdict, long now) {
+  private void say(Scene scene, Game.Verdict verdict, long now) {
     scene.verdict = words.verdict(verdict);
     scene.verdictAt = now;
   }
@@ -316,27 +399,40 @@ public final class FourLanes {
 
   /** On vient de corriger les paroles. */
   public void lyricsChanged() {
-    if (scene.track != null) scene.lyrics = store.lyrics(scene.track.id());
+    Track t = scene().track;
+    if (t == null) return;
+    Lyrics lyrics = store.lyrics(t.id());
+    for (Player p : players) p.scene.lyrics = lyrics;
   }
 
   /** Les paroles ont pu être transcrites depuis le chargement du morceau. */
   public void reloadLyrics() {
-    if (scene.lyrics == null) lyricsChanged();
+    if (scene().lyrics == null) lyricsChanged();
   }
 
   /** Une frappe ; {@code age} : secondes écoulées depuis le geste. */
   public void press(int lane, double age) {
+    press(0, lane, age);
+  }
+
+  public void press(int player, int lane, double age) {
+    Scene scene = scene(player);
     scene.held[lane] = true;
     Game game = scene.game;
     if (game == null || !scene.playing || scene.auto) return;
     long now = System.nanoTime();
     Game.Verdict verdict = game.press(lane, clock.at(now) - age - late());
     if (verdict == null) return;
-    say(verdict, now);
+    say(scene, verdict, now);
     scene.flashes[lane] = now;
   }
 
   public void release(int lane, double age) {
+    release(0, lane, age);
+  }
+
+  public void release(int player, int lane, double age) {
+    Scene scene = scene(player);
     scene.held[lane] = false;
     if (scene.game != null && !scene.auto)
       scene.game.release(lane, clock.at(System.nanoTime()) - age - late());
@@ -344,6 +440,7 @@ public final class FourLanes {
 
   /** L'écran n'a plus la main : rien ne reste enfoncé. */
   public void releaseAll() {
-    for (int lane = 0; lane < scene.held.length; lane++) if (scene.held[lane]) release(lane, 0);
+    for (int p = 0; p < players.size(); p++)
+      for (int lane = 0; lane < 4; lane++) if (scene(p).held[lane]) release(p, lane, 0);
   }
 }

@@ -522,8 +522,11 @@ public final class App {
   private void announce(double elapsed) {
     if (announcer == null) announcer = new Announce(mixer, session);
     Announce.Card card = announcer.tick(elapsed);
+    boolean wanted = "true".equals(store.setting("announce", "false"));
+    // En plein écran, le jeu montre lui-même l'annonce.
+    if (game != null) game.panel.announce(wanted ? card : null);
     // Jamais de fenêtre pour une capture ou un test : ils n'ouvrent pas le son.
-    if (!audio || !"true".equals(store.setting("announce", "false"))) {
+    if (!audio || !wanted) {
       closeAnnounce();
       return;
     }
@@ -581,7 +584,7 @@ public final class App {
               return t;
             });
     return new GameWindow(
-        store,
+        frame.getGraphicsConfiguration().getDevice(),
         worker,
         close ->
             new GamePanel(

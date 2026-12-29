@@ -60,11 +60,7 @@ final class AnnounceWindow extends JWindow {
    */
   void update(Announce.Card card, GraphicsDevice home, boolean minimized, GraphicsDevice busy) {
     if (card == null) dismissed = false;
-    GraphicsDevice other =
-        Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
-            .filter(d -> !d.equals(home))
-            .findFirst()
-            .orElse(null);
+    GraphicsDevice other = other(home);
     GraphicsDevice target = other != null ? other : home;
     // Réduite, la fenêtre principale ne fait plus surgir d'annonce par-dessus les autres
     // programmes.
@@ -86,6 +82,14 @@ final class AnnounceWindow extends JWindow {
       panel.repaint();
     }
     if (!isVisible()) setVisible(true);
+  }
+
+  /** Un autre écran que {@code home}, ou null s'il n'y en a qu'un. */
+  static GraphicsDevice other(GraphicsDevice home) {
+    return Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+        .filter(d -> !d.equals(home))
+        .findFirst()
+        .orElse(null);
   }
 
   /** Fond noir, l'artiste au-dessus, le titre en plus grand : lisible de loin. */
