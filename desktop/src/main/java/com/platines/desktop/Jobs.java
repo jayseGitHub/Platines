@@ -9,15 +9,22 @@ import com.platines.core.tags.TagValues;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Scan, import, analyse et paroles, hors du fil de l'interface. */
 public final class Jobs {
@@ -52,10 +59,25 @@ public final class Jobs {
   private final AtomicBoolean analysing = new AtomicBoolean();
   private final AtomicBoolean transcribing = new AtomicBoolean();
   private final AtomicBoolean tagging = new AtomicBoolean();
+  private final AtomicBoolean separating = new AtomicBoolean();
   // Change à chaque arrêt : un travail d'avant l'arrêt ne doit pas repartir avec le suivant.
-  private final AtomicInteger round = new AtomicInteger();
+  private final AtomicInteger analysisRound = new AtomicInteger();
+  private final AtomicInteger lyricsRound = new AtomicInteger();
+  private final AtomicInteger stemsRound = new AtomicInteger();
   private volatile LyricsWorker lyrics;
+  private volatile StemsWorker stems;
   private final Deque<Redo> redos = new ConcurrentLinkedDeque<>();
+  // Les morceaux demandés au clic droit : ils passent devant le reste de la bibliothèque.
+  private final Map<Long, Track> toSeparate = Collections.synchronizedMap(new LinkedHashMap<>());
+  private volatile boolean wholeLibrary;
+  private final AtomicBoolean stemsScheduled = new AtomicBoolean();
+  private final AtomicInteger stemsDone = new AtomicInteger();
+  private final AtomicInteger stemsFailed = new AtomicInteger();
+  private volatile int stemsTotal;
+  // Ce qui suit ne sert qu'au fil des paroles et des pistes.
+  private final List<Long> failedInARow = new ArrayList<>();
+  private double stemsSpent, stemsHeard;
+  Supplier<StemsWorker> separators = StemsWorker::new;
 
   /** Où en est une relance. Les fractions vont de 0 à 1 ; appelé sur un fil de fond. */
   public interface Follow {
@@ -118,8 +140,7 @@ public final class Jobs {
 
   // Les nouveaux morceaux s'analysent d'eux-mêmes.
   private void analyseNewTracks() {
-    if (store.tracks().stream().anyMatch(t -> t.analysis().isEmpty())
-        && analysing.compareAndSet(false, true)) submit(analyser, this::runAnalysis);
+    if (store.tracks().stream().anyMatch(t -> t.analysis().isEmpty())) startAnalysis();
   }
 
   public void importMixxx(Path database) {
@@ -188,6 +209,7 @@ public final class Jobs {
         lyricist,
         () -> {
           if (redos.isEmpty()) return;
+          restStems();
           try (LyricsWorker worker = new LyricsWorker()) {
             redoWith(worker);
           }
@@ -213,9 +235,16 @@ public final class Jobs {
     }
   }
 
-  /** Vrai tant que le bouton Analyser doit proposer d'arrêter. */
-  public boolean running() {
-    return LyricsWorker.available() ? transcribing.get() : analysing.get();
+  public boolean analysing() {
+    return analysing.get();
+  }
+
+  public boolean transcribing() {
+    return transcribing.get();
+  }
+
+  public boolean separating() {
+    return separating.get();
   }
 
   /** Les morceaux dont on attend les paroles en premier : ceux des platines, puis des files. */
@@ -223,39 +252,251 @@ public final class Jobs {
     wanted = List.copyOf(ids);
   }
 
+  /** Arrête tout, à la fermeture. */
   public void stop() {
-    analysing.set(false);
-    transcribing.set(false);
+    stopAnalysis();
+    stopLyrics();
+    stopSeparation();
     tagging.set(false);
-    round.incrementAndGet();
-    LyricsWorker worker = lyrics;
-    if (worker != null) worker.close();
   }
 
-  /** Lance l'analyse puis les paroles de ce qui manque, ou arrête tout si ça tourne. */
+  /** Lance l'analyse (BPM, tonalité, volume) de ce qui manque, ou l'arrête si elle tourne. */
   public void analyse() {
-    if (running()) {
-      stop();
-      return;
-    }
-    if (analysing.compareAndSet(false, true)) submit(analyser, this::runAnalysis);
-    if (LyricsWorker.available() && transcribing.compareAndSet(false, true)) {
-      int mine = round.get();
+    if (analysing()) stopAnalysis();
+    else startAnalysis();
+  }
+
+  private void startAnalysis() {
+    if (!analysing.compareAndSet(false, true)) return;
+    int mine = analysisRound.get();
+    submit(analyser, () -> runAnalysis(mine));
+  }
+
+  private void stopAnalysis() {
+    analysing.set(false);
+    analysisRound.incrementAndGet();
+  }
+
+  /** Lance les paroles de ce qui manque, ou les arrête si elles tournent. */
+  public void transcribe() {
+    if (transcribing()) {
+      stopLyrics();
+    } else if (LyricsWorker.available() && transcribing.compareAndSet(false, true)) {
+      int mine = lyricsRound.get();
       submit(lyricist, () -> runLyrics(mine));
     }
   }
 
-  private void runAnalysis() throws InterruptedException {
+  private void stopLyrics() {
+    transcribing.set(false);
+    lyricsRound.incrementAndGet();
+    LyricsWorker worker = lyrics;
+    if (worker != null) worker.close();
+  }
+
+  // Autant d'échecs à la suite : ce n'est plus le morceau, c'est la séparation qui ne marche pas.
+  private static final int FAILURES = 3;
+
+  /**
+   * Sépare les pistes de ces morceaux, sauf ceux qui les ont déjà ; ils passent devant le reste.
+   * Sur le même fil que les paroles : la mémoire ne suffit pas pour les deux à la fois.
+   */
+  public void separate(List<Track> tracks) {
+    Set<Long> ready = Stems.ready(store);
+    synchronized (toSeparate) {
+      for (Track t : tracks) if (!ready.contains(t.id())) toSeparate.putIfAbsent(t.id(), t);
+      if (!toSeparate.isEmpty()) startStems();
+    }
+  }
+
+  /** Sépare toute la bibliothèque : les platines et les files d'abord. */
+  public void separateLibrary() {
+    synchronized (toSeparate) {
+      wholeLibrary = true;
+      startStems();
+    }
+  }
+
+  private void startStems() {
+    if (separating.compareAndSet(false, true)) {
+      stemsDone.set(0);
+      stemsFailed.set(0);
+      stemsTotal = 0;
+    }
+    scheduleStems();
+  }
+
+  // Une seule tâche en attente : elle sépare un morceau, puis se remet à la suite, pour laisser
+  // passer les paroles demandées entre-temps.
+  private void scheduleStems() {
+    if (stemsScheduled.compareAndSet(false, true))
+      submit(
+          lyricist,
+          () -> {
+            stemsScheduled.set(false);
+            if (!separating.get()) return;
+            separateOne();
+            if (separating.get()) scheduleStems();
+          });
+  }
+
+  public void stopSeparation() {
+    synchronized (toSeparate) {
+      if (!separating.get()) return;
+      stemsRound.incrementAndGet();
+      endStems();
+    }
+    status.accept(new Progress.SeparationStopped(stemsDone.get(), stemsTotal));
+    changed.run();
+  }
+
+  private void endStems() {
+    separating.set(false);
+    wholeLibrary = false;
+    toSeparate.clear();
+    StemsWorker worker = stems;
+    if (worker != null) worker.close();
+    stems = null;
+    Stems.cleanUp();
+  }
+
+  public void deleteStems() {
+    stopSeparation();
+    submit(() -> Stems.deleteAll(store));
+  }
+
+  /**
+   * Ce qui reste à séparer, dans l'ordre : le clic droit, puis, pour toute la bibliothèque, les
+   * platines et les files, puis le reste. Les échecs ne sont repris qu'à la demande.
+   */
+  private List<Track> remaining() {
+    Map<Long, Track> left = new LinkedHashMap<>();
+    synchronized (toSeparate) {
+      left.putAll(toSeparate);
+    }
+    if (wholeLibrary) {
+      Set<Long> skip = new HashSet<>(Stems.ready(store));
+      skip.addAll(store.failedStems());
+      Map<Long, Track> rest = new LinkedHashMap<>();
+      for (Track t : store.tracks()) if (!skip.contains(t.id())) rest.put(t.id(), t);
+      for (long id : wanted) {
+        Track t = rest.get(id);
+        if (t != null) left.putIfAbsent(id, t);
+      }
+      rest.forEach(left::putIfAbsent);
+    }
+    return new ArrayList<>(left.values());
+  }
+
+  // Une séparation demandée au clic droit passe entre deux morceaux des paroles, qui lui rendent la
+  // place. Hors du temps qu'elles mesurent pour annoncer ce qu'il reste.
+  private void separateBetween(LyricsWorker words) {
+    try {
+      // Une retranscription demandée reprend la main avant la demande suivante.
+      while (!toSeparate.isEmpty() && separating.get() && redos.isEmpty()) {
+        words.rest();
+        separateOne();
+      }
+      restStems();
+    } catch (IOException e) {
+      status.accept(new Progress.Failed(e));
+    }
+  }
+
+  // Le modèle des pistes rend sa mémoire avant qu'on charge celui des paroles.
+  private void restStems() {
+    StemsWorker worker = stems;
+    if (worker != null) worker.rest();
+  }
+
+  /** Sépare le morceau suivant, et clôt la série quand il n'y en a plus. */
+  private void separateOne() throws IOException {
+    int mine = stemsRound.get();
+    BooleanSupplier go = () -> separating.get() && mine == stemsRound.get();
+    List<Track> left = remaining();
+    if (!go.getAsBoolean() || finishedStems(left.isEmpty())) return;
+    if (left.isEmpty()) return;
+    Track t = left.get(0);
+    int current = stemsDone.get() + stemsFailed.get() + 1;
+    int total = current - 1 + left.size();
+    stemsTotal = total;
+    double hours =
+        stemsHeard > 0
+            ? left.stream().mapToDouble(Track::duration).sum() * stemsSpent / stemsHeard / 3600
+            : -1;
+    String title = t.title();
+    status.accept(new Progress.Separating(current, total, title, 0, hours));
+    long start = System.nanoTime();
+    boolean ok;
+    try {
+      if (stems == null || stems.isClosed()) {
+        Stems.cleanUp();
+        failedInARow.clear();
+        stems = separators.get();
+      }
+      ok =
+          stems.separate(
+              root.resolve(t.path()),
+              Stems.file(t.id()),
+              t.duration(),
+              f -> {
+                status.accept(new Progress.Separating(current, total, title, f, hours));
+                redos.forEach(r -> r.follow().waiting(f));
+              });
+    } catch (IOException | RuntimeException e) {
+      // Arrêté à la demande, ou le script ne se lance pas : on ne note rien.
+      if (!go.getAsBoolean()) return;
+      endStems();
+      throw e;
+    }
+    if (!go.getAsBoolean()) return;
+    stemsSpent += (System.nanoTime() - start) / 1e9;
+    stemsHeard += t.duration();
+    store.saveStems(t.id(), !ok);
+    toSeparate.remove(t.id());
+    if (ok) {
+      stemsDone.incrementAndGet();
+      failedInARow.clear();
+    } else {
+      stemsFailed.incrementAndGet();
+      failedInARow.add(t.id());
+      if (failedInARow.size() >= FAILURES) {
+        store.forgetStems(failedInARow);
+        endStems();
+        throw new UserException("stems.broken", FAILURES);
+      }
+    }
+    finishedStems(left.size() == 1);
+  }
+
+  /** S'il ne reste rien, ni demande arrivée entre-temps : annonce la fin et rend la mémoire. */
+  private boolean finishedStems(boolean nothingLeft) {
+    synchronized (toSeparate) {
+      if (!nothingLeft || !toSeparate.isEmpty() || !separating.get()) return false;
+      endStems();
+    }
+    status.accept(new Progress.SeparationDone(stemsDone.get(), stemsFailed.get()));
+    changed.run();
+    return true;
+  }
+
+  private void runAnalysis(int mine) throws InterruptedException {
     changed.run();
     try {
       AnalysisRun.run(
-          store, t -> AnalysisJob.analyse(root.resolve(t.path())), status, analysing::get, changed);
+          store,
+          t -> AnalysisJob.analyse(root.resolve(t.path())),
+          status,
+          () -> analysing.get() && mine == analysisRound.get(),
+          changed);
     } finally {
-      analysing.set(false);
+      if (mine == analysisRound.get()) analysing.set(false);
     }
   }
 
   private void runLyrics(int mine) throws IOException, InterruptedException {
+    if (mine != lyricsRound.get()) return;
+    restStems();
     changed.run();
     try (LyricsWorker worker = new LyricsWorker()) {
       lyrics = worker;
@@ -268,10 +509,13 @@ public final class Jobs {
           },
           () -> wanted,
           status,
-          () -> transcribing.get() && mine == round.get(),
-          changed);
+          () -> transcribing.get() && mine == lyricsRound.get(),
+          () -> {
+            changed.run();
+            separateBetween(worker);
+          });
     } finally {
-      if (mine == round.get()) transcribing.set(false);
+      if (mine == lyricsRound.get()) transcribing.set(false);
     }
   }
 }

@@ -56,6 +56,7 @@ final class TrackMenu {
                   if (!s.isEmpty()) lyrics.accept(s.get(0));
                 })));
     menu.add(named("writeTags", item("writeTags", () -> tagger.get().write(selection.get()))));
+    menu.add(item("separate", () -> tagger.get().separate(selection.get())));
   }
 
   /** À appeler juste avant d'ouvrir le menu : ce qui dépend de la sélection et du moment. */

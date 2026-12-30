@@ -133,6 +133,18 @@ public final class Texts {
       case Progress.Tagged p ->
           t("progress.tagged", p.written(), p.unchanged(), p.skipped(), p.failed());
       case Progress.LyricsDone p -> t("progress.lyricsDone", p.done());
+      case Progress.Separating p ->
+          p.hoursLeft() < 0
+              ? t("progress.stems", p.current(), p.total(), p.title(), (int) (p.fraction() * 100))
+              : t(
+                  "progress.stemsLeft",
+                  p.current(),
+                  p.total(),
+                  p.title(),
+                  (int) (p.fraction() * 100),
+                  (int) Math.ceil(p.hoursLeft()));
+      case Progress.SeparationStopped p -> t("progress.stemsStopped", p.done(), p.total());
+      case Progress.SeparationDone p -> t("progress.stemsDone", p.done(), p.failed());
       case Progress.Failed p -> t("progress.failed", describe(p.error()));
     };
   }

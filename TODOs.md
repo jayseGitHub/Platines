@@ -1,6 +1,11 @@
 # TODOs
 
 ## PC
+- [ ] Pistes séparées : karaoké sans voix, puis vue par pistes (couper ou isoler une ligne) ;
+      rien ne les joue encore
+- [ ] Pistes séparées : trois fichiers abîmés à la suite arrêtent la série à chaque relance
+- [ ] Pistes séparées : vérifier la licence des poids du modèle avant de publier
+- [ ] Pistes séparées : écouter des morceaux entiers ; essayer Linux et macOS
 - [ ] Karaoké : essayer sur de vrais morceaux (calage des lignes, couleur) ; le temps mot par mot
       demanderait de le garder à la transcription
 - [ ] Quatre pistes à plusieurs : essayer sur un vrai clavier (touches perdues à deux et trois),

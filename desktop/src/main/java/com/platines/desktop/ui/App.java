@@ -18,6 +18,8 @@ import com.platines.desktop.LyricsWorker;
 import com.platines.desktop.MixxxImport;
 import com.platines.desktop.SongMaps;
 import com.platines.desktop.SqliteStore;
+import com.platines.desktop.Stems;
+import com.platines.desktop.StemsWorker;
 import com.platines.desktop.WindowsMedia;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -74,6 +76,7 @@ public final class App {
   private java.awt.Font statusFont;
   private final JLabel notice = new JLabel();
   private JMenuItem analyse;
+  private JMenuItem transcribe, separate, deleteStems;
   final JPopupMenu menu = new JPopupMenu();
   DeckPanel left, right;
   MixerPanel mixerPanel;
@@ -301,6 +304,20 @@ public final class App {
     analyse = new JMenuItem();
     analyse.setToolTipText(Texts.tip("analyse"));
     analyse.addActionListener(e -> jobs.analyse());
+    transcribe = new JMenuItem();
+    transcribe.setToolTipText(Texts.tip("transcribe"));
+    transcribe.addActionListener(e -> jobs.transcribe());
+    separate = new JMenuItem();
+    separate.setToolTipText(Texts.tip("stems"));
+    separate.addActionListener(
+        e -> {
+          if (jobs.separating()) jobs.stopSeparation();
+          else jobs.separateLibrary();
+          showStems();
+        });
+    deleteStems = new JMenuItem();
+    deleteStems.setToolTipText(Texts.tip("deleteStems"));
+    deleteStems.addActionListener(e -> confirmDeleteStems());
     JMenu languages = new JMenu(Texts.t("menu.language"));
     languages.setToolTipText(Texts.tip("language"));
     javax.swing.ButtonGroup oneLanguage = new javax.swing.ButtonGroup();
@@ -330,6 +347,9 @@ public final class App {
     menu.add(otherMixxx);
     menu.addSeparator();
     menu.add(analyse);
+    menu.add(transcribe);
+    menu.add(separate);
+    menu.add(deleteStems);
     menu.addSeparator();
     menu.add(outputs);
     JMenuItem play = new JMenuItem(Texts.t("menu.game"));
@@ -361,7 +381,11 @@ public final class App {
     burger.setFocusable(false);
     burger.setName("burger");
     burger.setToolTipText(Texts.tip("burger"));
-    burger.addActionListener(e -> menu.show(burger, 0, burger.getHeight()));
+    burger.addActionListener(
+        e -> {
+          showStems();
+          menu.show(burger, 0, burger.getHeight());
+        });
     bar.add(burger);
     bar.add(status);
     notice.setForeground(new java.awt.Color(0xff8c1a));
@@ -483,13 +507,63 @@ public final class App {
     library.setTracks(tracks);
     background.execute(library::refreshLyrics);
     session.reload();
-    java.util.Set<Long> heard = LyricsWorker.available() ? store.lyricsDone() : null;
-    long todo =
-        tracks.stream()
-            .filter(t -> t.analysis().isEmpty() || (heard != null && !heard.contains(t.id())))
-            .count();
-    analyse.setText(jobs.running() ? Texts.t("menu.stopAnalysis") : Texts.t("menu.analyse", todo));
-    analyse.setEnabled(todo > 0 || jobs.running());
+    long unanalysed = tracks.stream().filter(t -> t.analysis().isEmpty()).count();
+    analyse.setText(
+        jobs.analysing() ? Texts.t("menu.stopAnalysis") : Texts.t("menu.analyse", unanalysed));
+    analyse.setEnabled(jobs.analysing() || unanalysed > 0);
+    java.util.Set<Long> heard = store.lyricsDone();
+    long unheard = tracks.stream().filter(t -> !heard.contains(t.id())).count();
+    transcribe.setText(
+        jobs.transcribing() ? Texts.t("menu.stopLyrics") : Texts.t("menu.lyrics", unheard));
+    transcribe.setEnabled(jobs.transcribing() || (LyricsWorker.available() && unheard > 0));
+    showStems();
+  }
+
+  // Recompté aussi à l'ouverture du menu : des pistes ont pu être effacées à la main.
+  private void showStems() {
+    java.util.Set<Long> noted = new java.util.HashSet<>(Stems.ready(store));
+    noted.addAll(store.failedStems());
+    long todo = store.tracks().stream().filter(t -> !noted.contains(t.id())).count();
+    separate.setText(jobs.separating() ? Texts.t("menu.stopStems") : Texts.t("menu.stems", todo));
+    separate.setEnabled(jobs.separating() || (StemsWorker.available() && todo > 0));
+    deleteStems.setText(Texts.t("menu.deleteStems", Math.ceilDiv(Stems.bytes(), 1_000_000L)));
+    deleteStems.setEnabled(Stems.count() > 0);
+  }
+
+  // Comptés large : un peu plus que la durée en calcul, et 77 ko par seconde de musique.
+  private void separateTracks(List<Track> tracks) {
+    if (!StemsWorker.available()) {
+      JOptionPane.showMessageDialog(frame, Texts.t("stems.missing"));
+      return;
+    }
+    java.util.Set<Long> ready = Stems.ready(store);
+    List<Track> todo = tracks.stream().filter(t -> !ready.contains(t.id())).toList();
+    if (todo.isEmpty()) return;
+    double seconds = todo.stream().mapToDouble(Track::duration).sum();
+    if (seconds > 1800
+        && JOptionPane.showConfirmDialog(
+                frame,
+                Texts.t(
+                    "stems.confirm",
+                    todo.size(),
+                    (int) Math.ceil(seconds * 1.1 / 3600),
+                    (int) Math.ceil(seconds * 77e3 / 1e9)),
+                Texts.title("stems"),
+                JOptionPane.OK_CANCEL_OPTION)
+            != JOptionPane.OK_OPTION) return;
+    jobs.separate(todo);
+    showStems();
+  }
+
+  private void confirmDeleteStems() {
+    int ok =
+        JOptionPane.showConfirmDialog(
+            frame,
+            Texts.t("stems.deleteConfirm", Stems.count()),
+            Texts.title("deleteStems"),
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE);
+    if (ok == JOptionPane.OK_OPTION) jobs.deleteStems();
   }
 
   private long shownRevision = -1, shownMinute = -1;
@@ -749,6 +823,11 @@ public final class App {
                   JOptionPane.WARNING_MESSAGE);
           if (ok == JOptionPane.OK_OPTION) jobs.writeTags(tracks, busyTracks());
         }
+
+        @Override
+        public void separate(List<Track> tracks) {
+          separateTracks(tracks);
+        }
       };
 
   /** Les morceaux qu'on est en train de jouer : on n'y touche pas. */
@@ -765,7 +844,12 @@ public final class App {
       Track t = mixer.deck(side).track();
       if (t != null) ids.add(t.id());
     }
-    for (Side side : Side.values()) session.queue(side).forEach(t -> ids.add(t.id()));
+    // Les deux files de front : la droite n'attend pas la fin de la gauche.
+    List<Track> one = session.queue(Side.LEFT), other = session.queue(Side.RIGHT);
+    for (int i = 0; i < Math.max(one.size(), other.size()); i++) {
+      if (i < one.size()) ids.add(one.get(i).id());
+      if (i < other.size()) ids.add(other.get(i).id());
+    }
     return ids;
   }
 

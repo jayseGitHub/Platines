@@ -103,6 +103,9 @@ final class LibraryPanel extends JPanel {
 
     /** Lance l'écriture pour ces morceaux, ou arrête celle qui tourne. */
     void write(List<Track> tracks);
+
+    /** Sépare les pistes de ces morceaux. */
+    default void separate(List<Track> tracks) {}
   }
 
   java.util.function.Consumer<Track> lyricsOf;

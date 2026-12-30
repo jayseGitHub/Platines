@@ -28,5 +28,16 @@ public sealed interface Progress {
 
   record Tagged(int written, int unchanged, int skipped, int failed) implements Progress {}
 
+  /**
+   * Séparation des pistes ; {@code fraction} dit où en est le morceau en cours, {@code hoursLeft}
+   * vaut -1 tant qu'aucun morceau ne permet de l'estimer.
+   */
+  record Separating(int current, int total, String title, double fraction, double hoursLeft)
+      implements Progress {}
+
+  record SeparationStopped(int done, int total) implements Progress {}
+
+  record SeparationDone(int done, int failed) implements Progress {}
+
   record Failed(Exception error) implements Progress {}
 }

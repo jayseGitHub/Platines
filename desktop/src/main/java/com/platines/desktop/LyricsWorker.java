@@ -3,18 +3,10 @@ package com.platines.desktop;
 import com.platines.core.Lyrics;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -23,26 +15,14 @@ import java.util.function.DoubleConsumer;
  * fin texte}, puis {@code OK}, ou {@code ERR message}, avec en route des lignes {@code P fraction}.
  * Python et ses paquets sont installés à part, dans {@link #home()}.
  */
-public final class LyricsWorker implements AutoCloseable {
-  private static final Set<Process> running = ConcurrentHashMap.newKeySet();
-
-  static {
-    Runtime.getRuntime().addShutdownHook(new Thread(() -> running.forEach(LyricsWorker::kill)));
+public final class LyricsWorker extends PythonWorker {
+  public LyricsWorker() {
+    super(home(), "/paroles/worker.py");
   }
-
-  private Process process;
-  private BufferedReader answers;
-  private Writer requests;
-  private boolean closed;
 
   static Path home() {
     String set = System.getProperty("platines.paroles");
     return set != null ? Path.of(set) : Places.data().resolve("paroles");
-  }
-
-  private static Path python() {
-    boolean windows = System.getProperty("os.name").startsWith("Windows");
-    return home().resolve(windows ? "venv/Scripts/python.exe" : "venv/bin/python");
   }
 
   public static boolean available() {
@@ -53,13 +33,11 @@ public final class LyricsWorker implements AutoCloseable {
   Lyrics transcribe(Path file, String language, DoubleConsumer progress) throws IOException {
     start();
     try {
-      requests.write(language + "\t" + file + "\n");
-      requests.flush();
-      return read(answers, progress);
+      return read(send(language + "\t" + file), progress);
     } catch (IOException e) {
       if (isClosed()) throw e;
       // Mort sur ce morceau (mémoire, fichier tordu) : on le marque, le suivant repart à neuf.
-      stop();
+      rest();
       return Lyrics.FAILED;
     }
   }
@@ -79,46 +57,5 @@ public final class LyricsWorker implements AutoCloseable {
             new Lyrics.Line(Double.parseDouble(part[1]), Double.parseDouble(part[2]), part[3]));
     }
     throw new IOException("Le transcripteur s'est arrêté");
-  }
-
-  synchronized boolean isClosed() {
-    return closed;
-  }
-
-  private synchronized void start() throws IOException {
-    if (closed) throw new IOException("Arrêté");
-    if (process != null) return;
-    Path script = home().resolve("worker.py");
-    try (InputStream in = LyricsWorker.class.getResourceAsStream("/paroles/worker.py")) {
-      Files.copy(in, script, StandardCopyOption.REPLACE_EXISTING);
-    }
-    ProcessBuilder builder =
-        new ProcessBuilder(python().toString(), "-I", "-X", "utf8", script.toString())
-            .redirectError(home().resolve("worker.log").toFile());
-    builder.environment().put("PLATINES_FFMPEG", Places.ffmpeg());
-    process = builder.start();
-    running.add(process);
-    answers =
-        new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
-    requests = new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8);
-  }
-
-  private synchronized void stop() {
-    if (process == null) return;
-    kill(process);
-    running.remove(process);
-    process = null;
-  }
-
-  // Le python.exe d'un venv Windows n'est qu'un lanceur : il faut arrêter aussi ses enfants.
-  private static void kill(Process p) {
-    p.descendants().forEach(ProcessHandle::destroyForcibly);
-    p.destroyForcibly();
-  }
-
-  @Override
-  public synchronized void close() {
-    closed = true;
-    stop();
   }
 }

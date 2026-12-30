@@ -21,7 +21,10 @@ public final class Schema {
               + " day TEXT NOT NULL, PRIMARY KEY (track_id, level))",
           // Les notes du jeu ; bpm est celui qu'on connaissait au moment du calcul.
           "CREATE TABLE maps (track_id INTEGER PRIMARY KEY REFERENCES tracks(id),"
-              + " bpm REAL NOT NULL, body BLOB NOT NULL)");
+              + " bpm REAL NOT NULL, body BLOB NOT NULL)",
+          // Les pistes séparées (PC) : le fichier est à côté de la base, ici on dit s'il vaut.
+          "CREATE TABLE stems (track_id INTEGER PRIMARY KEY REFERENCES tracks(id),"
+              + " failed INTEGER NOT NULL)");
 
   private Schema() {}
 }

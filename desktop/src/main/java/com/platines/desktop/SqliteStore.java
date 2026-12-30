@@ -194,6 +194,9 @@ public final class SqliteStore implements Store, AutoCloseable {
         "DELETE FROM maps WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)",
         Track.key(path));
     run(
+        "DELETE FROM stems WHERE track_id IN (SELECT id FROM tracks WHERE path_key=?)",
+        Track.key(path));
+    run(
         "INSERT INTO tracks(path,path_key,size,mtime,artist,title,album,duration)"
             + " VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path_key) DO UPDATE SET path=excluded.path,"
             + " size=excluded.size, mtime=excluded.mtime, missing=0, artist=excluded.artist,"
@@ -284,6 +287,39 @@ public final class SqliteStore implements Store, AutoCloseable {
   @Override
   public void saveSongMap(long id, double bpm, byte[] map) {
     run("INSERT OR REPLACE INTO maps(track_id,bpm,body) VALUES(?,?,?)", id, bpm, map);
+  }
+
+  /** Les morceaux dont la séparation des pistes a réussi ; voir {@link Stems#ready}. */
+  synchronized Set<Long> stems() {
+    return stems(false);
+  }
+
+  /** Les morceaux qui n'ont pas pu être séparés. */
+  public synchronized Set<Long> failedStems() {
+    return stems(true);
+  }
+
+  private Set<Long> stems(boolean failed) {
+    Set<Long> ids = new HashSet<>();
+    try (PreparedStatement p = prep("SELECT track_id FROM stems WHERE failed=?", failed ? 1 : 0);
+        ResultSet r = p.executeQuery()) {
+      while (r.next()) ids.add(r.getLong(1));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return ids;
+  }
+
+  void saveStems(long trackId, boolean failed) {
+    run("INSERT OR REPLACE INTO stems(track_id,failed) VALUES(?,?)", trackId, failed ? 1 : 0);
+  }
+
+  void forgetStems(List<Long> trackIds) {
+    for (long id : trackIds) run("DELETE FROM stems WHERE track_id=?", id);
+  }
+
+  void clearStems() {
+    run("DELETE FROM stems");
   }
 
   @Override

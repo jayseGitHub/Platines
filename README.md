@@ -32,6 +32,8 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - BPM, key, loudness (ITU-R BS.1770) and silence analysis; these are estimates
 - Write BPM, key and ReplayGain into MP3 and Ogg Vorbis files, only when you ask
 - Local lyrics transcription with faster-whisper: nothing is uploaded
+- Local stem separation (drums, bass, vocals, the rest) with the Demucs model, on the CPU. The
+  stems are prepared and stored; nothing plays them yet
 - Full-screen artist and title announcements at the start and end of each track, on a second
   screen if there is one
 - Karaoke: the transcribed lyrics of the track you hear, full screen or in a window
@@ -57,7 +59,8 @@ On Linux and macOS you need JDK 25 and FFmpeg: `./gradlew installDist` runs from
 | Android APK (Android 11+) | Android SDK, platform 37 and build-tools 36.0.0 | `.\gradlew :app:assembleRelease` |
 
 Lyrics transcription also needs [uv](https://docs.astral.sh/uv/): see the two commands under
-[Paroles](#paroles). The APK is signed with your machine's debug key, and the Windows zip bundles your
+[Paroles](#paroles); stem separation then needs one model file, see
+[Pistes séparées](#pistes-séparées). The APK is signed with your machine's debug key, and the Windows zip bundles your
 own FFmpeg, so redistributing it means providing FFmpeg's source as well.
 
 Code under the [Apache 2.0 license](LICENSE). Pull requests are welcome; please run `.\gradlew test`
@@ -236,10 +239,13 @@ uv pip install --python "$HOME/Library/Application Support/Platines/paroles/venv
 - **Sorties audio…** : un rôle par périphérique (principale, casque, ou câble en Y avec le mix à
   gauche et le casque à droite) et un retard en ms pour compenser le Bluetooth.
 - À chaque lancement, les nouveaux fichiers sont repérés et analysés en arrière-plan (BPM,
-  tonalité, volume, silences). **Analyser**, dans le menu, arrête ou reprend cette analyse.
-- **Analyser** transcrit aussi les paroles des morceaux qui n'en ont pas, si la transcription est
+  tonalité, volume, silences). **Analyser BPM, tonalité, volume**, dans le menu, arrête ou reprend
+  cette analyse.
+- **Transcrire les paroles** cherche celles des morceaux qui n'en ont pas, si la transcription est
   installée (voir [Paroles](#paroles)). Elles défilent en bas de l'onde de la platine : la ligne
   chantée, puis la suivante.
+- **Séparer les pistes** prépare batterie, basse, voix et le reste, si le modèle est installé (voir
+  [Pistes séparées](#pistes-séparées)).
 
 À la fermeture comme après un plantage, Platines rouvre dans le même état : morceaux sur les
 platines à la même position, crossfader, volumes, Auto DJ, fenêtre. Rien ne joue avant d'appuyer sur
@@ -255,8 +261,8 @@ avant une capture `vue.png` faite avec `--shot` pour l'image d'ouverture).
 Sur PC seulement, sans rien installer de plus que FFmpeg.
 
 - Elle part seule à chaque lancement, en arrière-plan, pour les nouveaux fichiers : BPM, tonalité,
-  volume (ITU-R BS.1770) et silences de début et de fin. Menu ≡ → **Analyser** l'arrête ou la
-  reprend.
+  volume (ITU-R BS.1770) et silences de début et de fin. Menu ≡ → **Analyser BPM, tonalité,
+  volume** l'arrête ou la reprend.
 - Les morceaux importés de Mixxx gardent ses valeurs.
 - Ce sont des estimations : sur 30 morceaux comparés à Mixxx, 22 BPM étaient justes (ou au double,
   à la moitié) et 15 tonalités justes ou relatives.
@@ -278,7 +284,7 @@ uv venv "$env:LOCALAPPDATA\Platines\paroles\venv" --python 3.12
 uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.exe" faster-whisper==1.2.1
 ```
 
-- Les paroles ne sont cherchées qu'après un clic sur **Analyser**, et jusqu'à ce qu'on arrête ou
+- Les paroles ne sont cherchées qu'après un clic sur **Transcrire les paroles**, et jusqu'à ce qu'on arrête ou
   qu'on ferme Platines. Les morceaux des platines puis des files passent d'abord.
 - Compter de 0,3 à 1,1 fois la durée d'un morceau (mesuré sur cinq morceaux) et 1 Go de
   mémoire.
@@ -293,6 +299,45 @@ uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.
 ```powershell
 & "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.exe" tools\bench_paroles.py "morceau.mp3"
 ```
+
+## Pistes séparées
+
+Sépare un morceau en quatre pistes : batterie, basse, voix et le reste, avec le modèle `htdemucs`
+de [Demucs](https://github.com/adefossez/demucs) au format ONNX, sur le processeur. Sur PC
+seulement, et rien n'est envoyé sur Internet. **Les pistes sont préparées et gardées, mais rien ne
+les joue encore** : le karaoké sans voix et une vue par pistes viendront ensuite.
+
+Il faut le Python des [paroles](#paroles) (il apporte `numpy` et `onnxruntime`), puis le modèle
+(166 Mo, conversion publiée par [StemSplit](https://huggingface.co/StemSplitio/htdemucs-onnx)), que
+Platines ne télécharge pas lui-même :
+
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Platines\pistes"
+```
+
+```powershell
+Invoke-WebRequest https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx -OutFile "$env:LOCALAPPDATA\Platines\pistes\htdemucs_fp16weights.onnx"
+```
+
+Son empreinte SHA-256, à comparer avec `Get-FileHash`, commence par `d05c269d0178d2a7`. Sous Linux et
+macOS, le mettre dans le dossier `pistes` des données de Platines (pas essayé).
+
+- Menu ≡ → **Séparer les pistes** : toute la bibliothèque, les morceaux des platines et des files
+  d'abord. Recliquer arrête. Comme pour les paroles, il faut recliquer après avoir fermé Platines ;
+  les morceaux déjà faits sont sautés.
+- Clic droit → **Séparer les pistes** : la sélection, qui passe devant le reste, avec une
+  confirmation au-delà d'une demi-heure de musique. C'est aussi ce qui retente un échec.
+- Après trois échecs de suite, la séparation s'arrête : voir le journal.
+- Compter environ la durée du morceau (de 1 à 1,5 fois sur un processeur de portable à 6 cœurs) et 2,7 Go de mémoire.
+  La séparation ne tourne pas en même temps que la transcription : des paroles demandées passent
+  après le morceau en cours de séparation, puis vont jusqu'au bout ; seul un clic droit
+  s'intercale entre deux morceaux transcrits.
+- Un fichier `<numéro>.ogg` par morceau (quatre pistes Opus, environ 18 Mo pour 4 minutes), dans
+  `%LOCALAPPDATA%\Platines\pistes` : rien n'est écrit dans le dossier de musique. VLC 3.0 s'arrête
+  aussitôt sur ces fichiers à plusieurs pistes ; `ffmpeg` les lit.
+- Menu ≡ → **Supprimer les pistes séparées** libère la place. Un fichier de musique modifié perd ses
+  pistes.
+- En cas de problème, voir `%LOCALAPPDATA%\Platines\pistes\stems.log`.
 
 ## Corriger les paroles
 
@@ -448,7 +493,8 @@ les fichiers**. Platines ne le fait jamais de lui-même.
 - `core/` : mixer, fondus, files, comptage, analyse, routage des sorties, réglages, règles et notes du jeu (`core/game`). Java pur, sans
   Swing, JavaSound ni JDBC, pour être repris tel quel par Android. Aucun texte d'interface : les
   travaux de fond remontent des `Progress`. Schéma SQL dans `core/src/main/resources/schema.sql`.
-- `desktop/` : ffmpeg, JavaSound, sqlite-jdbc, parcours des dossiers, import Mixxx, interface Swing.
+- `desktop/` : ffmpeg, JavaSound, sqlite-jdbc, parcours des dossiers, import Mixxx, interface Swing,
+  et les deux scripts Python (`paroles/worker.py`, `pistes/stems.py`).
 - Textes de l'interface : `desktop/src/main/resources/i18n/messages_*.properties`, partagés avec
   Android. Un test vérifie qu'ils ont tous les mêmes clés.
 

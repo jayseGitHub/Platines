@@ -26,6 +26,8 @@ test {
     useJUnitPlatform()
     // Les tests ne lancent jamais la transcription, même sur un PC où elle est installée.
     systemProperty 'platines.paroles', layout.buildDirectory.dir('sans-paroles').get().asFile.path
+    // Ni la séparation des pistes.
+    systemProperty 'platines.pistes', layout.buildDirectory.dir('sans-pistes').get().asFile.path
     if (project.hasProperty('shots')) { systemProperty 'platines.shots', project.property('shots') }
     testLogging {
         events 'failed'
