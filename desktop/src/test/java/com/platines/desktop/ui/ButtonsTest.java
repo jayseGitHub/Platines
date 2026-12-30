@@ -370,6 +370,7 @@ public class ButtonsTest {
                     "Supprimer les pistes séparées (0 Mo)",
                     "Sorties audio…",
                     "Quatre pistes…",
+                    "Vue par pistes…",
                     "Annonces en plein écran",
                     "Karaoké",
                     "Raccourcis clavier…",

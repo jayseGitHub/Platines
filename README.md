@@ -32,8 +32,8 @@ How does it compare? See [Platines vs Mixxx, VLC and Winamp](docs/COMPARISON.md)
 - BPM, key, loudness (ITU-R BS.1770) and silence analysis; these are estimates
 - Write BPM, key and ReplayGain into MP3 and Ogg Vorbis files, only when you ask
 - Local lyrics transcription with faster-whisper: nothing is uploaded
-- Local stem separation (drums, bass, vocals, the rest) with the Demucs model, on the CPU. The
-  stems are prepared and stored; nothing plays them yet
+- Local stem separation (drums, bass, vocals, the rest) with the Demucs model, on the CPU, then a
+  stem view to mute or solo a line while the track plays, and a "no vocals" karaoke
 - Full-screen artist and title announcements at the start and end of each track, on a second
   screen if there is one
 - Karaoke: the transcribed lyrics of the track you hear, full screen or in a window
@@ -304,8 +304,8 @@ uv pip install --python "$env:LOCALAPPDATA\Platines\paroles\venv\Scripts\python.
 
 Sépare un morceau en quatre pistes : batterie, basse, voix et le reste, avec le modèle `htdemucs`
 de [Demucs](https://github.com/adefossez/demucs) au format ONNX, sur le processeur. Sur PC
-seulement, et rien n'est envoyé sur Internet. **Les pistes sont préparées et gardées, mais rien ne
-les joue encore** : le karaoké sans voix et une vue par pistes viendront ensuite.
+seulement, et rien n'est envoyé sur Internet. Une fois préparées, les pistes s'entendent dans la
+[vue par pistes](#vue-par-pistes) et dans le [karaoké sans la voix](#karaoké).
 
 Il faut le Python des [paroles](#paroles) (il apporte `numpy` et `onnxruntime`), puis le modèle
 (166 Mo, conversion publiée par [StemSplit](https://huggingface.co/StemSplitio/htdemucs-onnx)), que
@@ -338,6 +338,20 @@ macOS, le mettre dans le dossier `pistes` des données de Platines (pas essayé)
 - Menu ≡ → **Supprimer les pistes séparées** libère la place. Un fichier de musique modifié perd ses
   pistes.
 - En cas de problème, voir `%LOCALAPPDATA%\Platines\pistes\stems.log`.
+
+## Vue par pistes
+
+Menu ≡ → **Vue par pistes…** : les quatre lignes du morceau qu'on entend (voix, batterie, basse,
+autre), chacune avec son onde qui défile, un bouton pour la couper et **Solo** pour n'entendre
+qu'elle. Ce qu'on coupe s'entend sur la vraie sortie, aussi sur la préécoute.
+
+- `1` à `4` : couper ou remettre une ligne. `Espace` : lecture ou pause. `F11` : fenêtre. `Échap` :
+  fermer, et tout rejoue depuis le fichier d'origine.
+- Il faut les pistes du morceau (voir [Pistes séparées](#pistes-séparées)) ; sinon un bouton propose
+  de le séparer, et les lignes apparaissent quand c'est fini.
+- Guitare, piano et synthés restent ensemble dans « Autre ».
+- La vue, le karaoké et Quatre pistes ne sont pas ouverts en même temps : en ouvrir un ferme les
+  autres.
 
 ## Corriger les paroles
 
@@ -375,6 +389,9 @@ Menu ≡ → **Karaoké** : les paroles du morceau qu'on entend, en grand sur fo
 points annoncent la reprise après un silence d'au moins 5 s.
 
 - `Échap` : fermer. `F11` : passer en fenêtre, et revenir. `Espace` : lecture ou pause.
+- **Sans la voix** (bouton visible quand la souris bouge, ou touche `V`) : les morceaux dont les
+  [pistes](#pistes-séparées) sont prêtes se jouent sans le chant. Les autres gardent leur voix, et
+  l'écran le dit.
 - Il faut des paroles : transcrites ou corrigées (voir [Paroles](#paroles)). Sans elles, comme
   pendant une longue introduction, l'artiste et le titre s'affichent en grand. Des paroles masquées
   restent masquées.

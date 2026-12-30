@@ -18,8 +18,11 @@ import com.platines.desktop.LyricsWorker;
 import com.platines.desktop.MixxxImport;
 import com.platines.desktop.SongMaps;
 import com.platines.desktop.SqliteStore;
+import com.platines.desktop.StemDecoder;
+import com.platines.desktop.StemMix;
 import com.platines.desktop.Stems;
 import com.platines.desktop.StemsWorker;
+import com.platines.desktop.Waveforms;
 import com.platines.desktop.WindowsMedia;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -96,6 +99,9 @@ public final class App {
     this(store, root, new Ffmpeg(root), AudioEngine.devices());
   }
 
+  // Les lignes qu'on entend des morceaux séparés, réglées par le karaoké ou la vue par pistes.
+  final StemMix stemMix = new StemMix();
+
   /** Construit la fenêtre sans l'afficher et sans ouvrir de sortie audio. */
   App(SqliteStore store, Path root, Decoder decoder, List<String> devices) {
     this.store = store;
@@ -103,7 +109,7 @@ public final class App {
     this.devices = devices;
     Texts.use(
         System.getProperty("platines.lang", store.setting("language", Texts.systemLanguage())));
-    mixer = new Mixer(decoder);
+    mixer = new Mixer(decoder instanceof Ffmpeg f ? new StemDecoder(f, stemMix) : decoder);
     session = new Session(mixer, store);
     Levels.restore(store, mixer, session);
     session.restoreState();
@@ -184,6 +190,7 @@ public final class App {
 
   private void show(Progress progress) {
     lastProgress = progress;
+    if (lanes != null) lanes.progress(progress);
     say(Texts.describe(progress));
   }
 
@@ -200,12 +207,14 @@ public final class App {
     Texts.use(language);
     store.setSetting("language", language);
     mixer.eject(mixer.preview());
-    boolean playingGame = game != null, singing = karaoke != null;
+    boolean playingGame = game != null, singing = karaoke != null, mixing = lanes != null;
     closeGame();
     closeKaraoke();
+    closeLanes();
     build();
     if (playingGame) openGame();
     if (singing) openKaraoke();
+    if (mixing) openLanes();
     if (lastProgress != null) say(Texts.describe(lastProgress));
     if (!notice.getText().isEmpty()) notice.setText(Texts.t("outputs.skipped"));
   }
@@ -356,6 +365,10 @@ public final class App {
     play.setToolTipText(Texts.tip("game"));
     play.addActionListener(e -> openGame());
     menu.add(play);
+    JMenuItem rows = new JMenuItem(Texts.t("menu.lanes"));
+    rows.setToolTipText(Texts.tip("lanes"));
+    rows.addActionListener(e -> openLanes());
+    menu.add(rows);
     JCheckBoxMenuItem announced =
         new JCheckBoxMenuItem(
             Texts.t("menu.announce"), "true".equals(store.setting("announce", "false")));
@@ -521,7 +534,9 @@ public final class App {
 
   // Recompté aussi à l'ouverture du menu : des pistes ont pu être effacées à la main.
   private void showStems() {
-    java.util.Set<Long> noted = new java.util.HashSet<>(Stems.ready(store));
+    java.util.Set<Long> ready = Stems.ready(store);
+    stemMix.ready(ready);
+    java.util.Set<Long> noted = new java.util.HashSet<>(ready);
     noted.addAll(store.failedStems());
     long todo = store.tracks().stream().filter(t -> !noted.contains(t.id())).count();
     separate.setText(jobs.separating() ? Texts.t("menu.stopStems") : Texts.t("menu.stems", todo));
@@ -563,7 +578,12 @@ public final class App {
             Texts.title("deleteStems"),
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE);
-    if (ok == JOptionPane.OK_OPTION) jobs.deleteStems();
+    if (ok != JOptionPane.OK_OPTION) return;
+    // Les platines reviennent d'abord aux fichiers d'origine, et lâchent ceux qu'on efface.
+    stemMix.ready(java.util.Set.of());
+    for (var deck : List.of(mixer.deck(Side.LEFT), mixer.deck(Side.RIGHT), mixer.preview()))
+      if (deck.track() != null && !deck.playing()) mixer.seek(deck, deck.position());
+    jobs.deleteStems();
   }
 
   private long shownRevision = -1, shownMinute = -1;
@@ -621,7 +641,7 @@ public final class App {
         card,
         frame.getGraphicsConfiguration().getDevice(),
         (frame.getExtendedState() & JFrame.ICONIFIED) != 0,
-        shownScreens(game, karaoke));
+        shownScreens(game, karaoke, lanes));
   }
 
   // Les écrans où le jeu ou le karaoké sont à voir.
@@ -636,8 +656,12 @@ public final class App {
   KaraokeWindow karaoke;
   private JCheckBoxMenuItem karaokeItem;
 
+  // Une seule vue à la fois : en ouvrir une ferme les deux autres.
   private void openKaraoke() {
+    closeGame();
+    closeLanes();
     if (karaoke == null) karaoke = karaokeWindow();
+    showStems();
     karaokeItem.setSelected(true);
     karaoke.open();
   }
@@ -649,17 +673,74 @@ public final class App {
         frame.getGraphicsConfiguration().getDevice(),
         new Karaoke(mixer, session, store, engine::latency),
         side -> (side == Side.LEFT ? left : right).press("play"),
+        stemMix,
         // L'évènement arrive plus tard : une autre fenêtre a pu être ouverte entre-temps.
         window -> {
           if (karaoke != window) return;
           karaoke = null;
           karaokeItem.setSelected(false);
+          stemMix.reset();
         });
   }
 
   private void closeKaraoke() {
-    if (karaoke != null) karaoke.dispose();
+    if (karaoke == null) return;
+    karaoke.dispose();
     karaoke = null;
+    karaokeItem.setSelected(false);
+    stemMix.reset();
+  }
+
+  StemsWindow lanes;
+  private final ExecutorService laneWaves =
+      Executors.newSingleThreadExecutor(
+          r -> {
+            Thread t = new Thread(r, "platines-pistes-ondes");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+          });
+
+  private void openLanes() {
+    closeGame();
+    closeKaraoke();
+    if (lanes == null) lanes = lanesWindow();
+    showStems();
+    stemMix.wanted(true);
+    lanes.open();
+  }
+
+  /** La fenêtre de la vue par pistes, pas encore montrée. */
+  StemsWindow lanesWindow() {
+    return new StemsWindow(
+        store,
+        frame.getGraphicsConfiguration().getDevice(),
+        mixer,
+        session,
+        stemMix,
+        t -> {
+          try {
+            return Waveforms.stems(Stems.file(t.id()), t.duration());
+          } catch (IOException e) {
+            return null; // Fichier illisible : des lignes sans onde.
+          }
+        },
+        laneWaves,
+        engine::latency,
+        side -> (side == Side.LEFT ? left : right).press("play"),
+        t -> separateTracks(List.of(t)),
+        window -> {
+          if (lanes != window) return;
+          lanes = null;
+          stemMix.reset();
+        });
+  }
+
+  private void closeLanes() {
+    if (lanes == null) return;
+    lanes.dispose();
+    lanes = null;
+    stemMix.reset();
   }
 
   private void closeAnnounce() {
@@ -691,6 +772,8 @@ public final class App {
 
   /** Ouvre « Quatre pistes », ou ramène sa fenêtre devant. */
   private void openGame() {
+    closeKaraoke();
+    closeLanes();
     if (game == null) game = gameWindow();
     game.open();
   }
@@ -862,6 +945,7 @@ public final class App {
   private void shutdown() {
     closeGame();
     closeKaraoke();
+    closeLanes();
     closeAnnounce();
     save();
     store.setSetting("window", WindowPlace.encode(place, frame.getExtendedState()));

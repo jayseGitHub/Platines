@@ -2,11 +2,15 @@
 
 ## À venir
 
+- PC : menu ≡ → **Vue par pistes** : voix, batterie, basse et reste du morceau qu'on entend, à
+  couper ou isoler pendant la lecture
+- PC : karaoké **sans la voix** (bouton ou touche `V`)
+- PC : le jeu, le karaoké et la vue par pistes ne s'ouvrent plus ensemble
 - PC : **Analyser** devient trois entrées du menu ≡ : BPM, tonalité, volume ; paroles ; pistes
   séparées, chacune à lancer sur toute la bibliothèque et arrêter à part (pour les pistes, les
   platines et les files passent d'abord)
 - PC : séparation d'un morceau en batterie, basse, voix et reste (Demucs au format ONNX, modèle à
-  installer à part), aussi au clic droit ; les pistes sont gardées, rien ne les joue encore
+  installer à part), aussi au clic droit ; les pistes sont gardées
 - PC : menu ≡ → **Karaoké** : les paroles en grand, la ligne chantée colorée à mesure, en plein
   écran ou en fenêtre
 - PC : Quatre pistes passe du plein écran à une fenêtre, et retour (bouton ou `F11`)

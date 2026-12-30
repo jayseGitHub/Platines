@@ -41,7 +41,8 @@ public final class Stems {
 
   /** Efface les pistes, et elles seules : le modèle reste. */
   static void deleteAll(SqliteStore store) throws IOException {
-    for (Path f : files(".ogg")) Files.deleteIfExists(f);
+    // Un fichier encore en lecture reste là, sans note dans la base : il ne servira plus.
+    for (Path f : files(".ogg")) f.toFile().delete();
     cleanUp();
     store.clearStems();
   }

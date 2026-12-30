@@ -20,7 +20,14 @@ final class KaraokeView extends JPanel {
   private static final Color NEXT = new Color(0x9fa5c9), DIM = new Color(0x5d6170);
 
   private Karaoke.Frame frame;
-  private boolean hint;
+  private boolean hint, kept;
+
+  /** La voix est demandée coupée, mais ce morceau n'a pas ses pistes : on le dit. */
+  void kept(boolean voiceStays) {
+    if (voiceStays == kept) return;
+    kept = voiceStays;
+    repaint();
+  }
 
   void show(Karaoke.Frame next, boolean showHint) {
     if (next.equals(frame) && showHint == hint) return;
@@ -31,7 +38,15 @@ final class KaraokeView extends JPanel {
 
   @Override
   protected void paintComponent(Graphics g) {
-    draw((Graphics2D) g.create(), getWidth(), getHeight(), frame, hint);
+    int w = getWidth(), h = getHeight();
+    draw((Graphics2D) g.create(), w, h, frame, hint);
+    if (kept) {
+      Graphics2D note = (Graphics2D) g.create();
+      note.setRenderingHint(
+          RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+      line(note, Texts.t("karaoke.voiceKept"), h / 40, w, h * 16 / 100, NEXT);
+      note.dispose();
+    }
   }
 
   static void draw(Graphics2D g, int w, int h, Karaoke.Frame f, boolean hint) {

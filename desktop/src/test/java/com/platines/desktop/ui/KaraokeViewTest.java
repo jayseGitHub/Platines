@@ -77,6 +77,34 @@ public class KaraokeViewTest {
     draw(new Karaoke.Frame(null, false, "", "", 0, "", 0, false, 0, false), true, "kara-vide.png");
   }
 
+  /** La note sur la voix gardée ne recouvre ni les paroles ni « sans paroles ». */
+  @Test
+  public void theKeptVoiceIsSaidApartFromTheRest() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          Texts.use("fr");
+          for (boolean words : new boolean[] {true, false}) {
+            KaraokeView view = new KaraokeView();
+            view.setSize(1280, 720);
+            view.show(
+                frame(words, "avant", words ? "La ligne chantée" : "", 0.5, "après", 0), false);
+            view.kept(true);
+            BufferedImage image = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            view.paint(g);
+            g.dispose();
+            String shots = System.getProperty("platines.shots");
+            if (shots != null)
+              try {
+                String name = words ? "kara-voix-paroles.png" : "kara-voix-sans-paroles.png";
+                ImageIO.write(image, "png", new File(shots, name));
+              } catch (IOException e) {
+                throw new AssertionError(e);
+              }
+          }
+        });
+  }
+
   /** Mesure du dessin, sur le fil qui conduit aussi Auto DJ. */
   @Test
   public void paintingIsQuick() {

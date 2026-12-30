@@ -1,8 +1,14 @@
 # TODOs
 
 ## PC
-- [ ] Pistes séparées : karaoké sans voix, puis vue par pistes (couper ou isoler une ligne) ;
-      rien ne les joue encore
+- [ ] Vue par pistes et karaoké sans la voix : essayer à l'oreille (bascule en cours de lecture,
+      MP3 et OGG, pendant une séparation)
+- [ ] Vue par pistes : un morceau dont la séparation échoue reste sur « Séparation demandée… »
+      jusqu'à la fin de la série ; vérifier la fluidité de la fenêtre pendant une séparation
+- [ ] Bascule vers les pistes : le calage prend jusqu'à 66 ms sur le fil audio, pour 100 ms de tampon ;
+      le sortir de ce fil si on entend une coupure
+- [ ] Sauts dans les OGG Vorbis : ffmpeg tombe jusqu'à 134 ms à côté (clic dans l'onde, calage des
+      paroles)
 - [ ] Pistes séparées : trois fichiers abîmés à la suite arrêtent la série à chaque relance
 - [ ] Pistes séparées : vérifier la licence des poids du modèle avant de publier
 - [ ] Pistes séparées : écouter des morceaux entiers ; essayer Linux et macOS
